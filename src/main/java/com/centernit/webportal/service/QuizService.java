@@ -61,6 +61,7 @@ public class QuizService {
     private final UserCourseProgressRepository progressRepository;
     private final CourseAccessService accessService;
     private final CertificateService certificateService;
+    private final ActivityService activityService;
     private final AppProperties properties;
     private final Clock clock;
 
@@ -124,6 +125,7 @@ public class QuizService {
             progress.setCompleted(true);
             certificateService.ensureIssued(user, attempt.getSubject(), language);
         }
+        activityService.recordToday(user);
         log.info("Quiz submitted: user={}, subject={}, score={}%, passed={}", user.getId(), subjectId, score, passed);
 
         return QuizResultResponse.builder()

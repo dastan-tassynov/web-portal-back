@@ -14,6 +14,8 @@ public class PublicCourseDTO {
     private final String title;
     private final String description;
     private final String programCode;
+    private final Long directionId;
+    private final String directionTitle;
     private final Integer hours;
     private final BigDecimal price;
 

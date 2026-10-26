@@ -101,7 +101,10 @@ public class AdminCourseService {
     public void addSubjectTranslation(Long subjectId, TranslationRequest request) {
         Subject subject = getSubject(subjectId);
         Language language = Language.parseStrict(request.getLanguage());
-        upsertSubjectTranslation(subject, language, request.getTitle().trim(), request.getDescription());
+        SubjectTranslation translation = upsertSubjectTranslation(subject, language, request.getTitle().trim(), request.getDescription());
+        if (request.getObjectives() != null) {
+            translation.setObjectives(request.getObjectives().isBlank() ? null : request.getObjectives().trim());
+        }
     }
 
     @Transactional
@@ -208,7 +211,7 @@ public class AdminCourseService {
         }
     }
 
-    private void upsertSubjectTranslation(Subject subject, Language language, String title, String description) {
+    private SubjectTranslation upsertSubjectTranslation(Subject subject, Language language, String title, String description) {
         SubjectTranslation translation = subjectTranslationRepository
                 .findBySubjectIdAndLanguageIgnoreCase(subject.getId(), language.code())
                 .orElseGet(SubjectTranslation::new);
@@ -216,7 +219,7 @@ public class AdminCourseService {
         translation.setLanguage(language.code());
         translation.setTitle(title);
         translation.setDescription(description);
-        subjectTranslationRepository.save(translation);
+        return subjectTranslationRepository.save(translation);
     }
 
     private SubjectConstructorDTO toDto(Subject subject, Set<String> translationLanguages) {

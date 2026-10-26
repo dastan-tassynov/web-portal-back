@@ -26,4 +26,8 @@ public class SubjectTranslation {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    /** Перевод задач курса (по строке на задачу). */
+    @Column(columnDefinition = "TEXT")
+    private String objectives;
 }

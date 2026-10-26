@@ -11,4 +11,6 @@ public interface SubjectRepository extends JpaRepository<Subject, Long> {
     List<Subject> findAllByOrderByProgramCodeAscIdAsc();
 
     boolean existsByTitle(String title);
+
+    long countByDirectionId(Long directionId);
 }

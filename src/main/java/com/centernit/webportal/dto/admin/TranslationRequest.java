@@ -17,4 +17,8 @@ public class TranslationRequest {
 
     @Size(max = 10000)
     private String description;
+
+    /** Задачи курса на этом языке (по строке на задачу). */
+    @Size(max = 20000)
+    private String objectives;
 }

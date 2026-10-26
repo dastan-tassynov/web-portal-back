@@ -30,8 +30,20 @@ public class User {
     @Column(name = "iin", nullable = false)
     private String iin;
 
+    /** ФИО одной строкой — используется в сертификатах и отчётах. Собирается из частей ниже. */
     private String fullName;
+    private String lastName;
+    private String firstName;
+    private String middleName;
     private String phoneNumber;
+
+    /** Область/город проживания. */
+    private String region;
+    /** Должность. */
+    private String position;
+    /** Место работы. */
+    @Column(length = 300)
+    private String workplace;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))

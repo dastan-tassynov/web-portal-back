@@ -8,6 +8,7 @@ import com.centernit.webportal.exception.ConflictException;
 import com.centernit.webportal.exception.ForbiddenException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.CourseOrder;
+import com.centernit.webportal.model.NotificationType;
 import com.centernit.webportal.model.OrderStatus;
 import com.centernit.webportal.model.PaymentProvider;
 import com.centernit.webportal.model.Subject;
@@ -43,6 +44,7 @@ public class PaymentService {
     private final CourseOrderRepository orderRepository;
     private final CourseAccessService accessService;
     private final LocalizedContentService localizedContent;
+    private final NotificationService notificationService;
     private final AppProperties properties;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -101,6 +103,8 @@ public class PaymentService {
         order.setProviderTransactionId(providerTransactionId);
         order.setPaidAt(LocalDateTime.now(clock));
         accessService.enroll(order.getUser(), order.getSubject());
+        notificationService.notify(order.getUser(), NotificationType.PAYMENT_CONFIRMED,
+                order.getSubject().getTitle(), "/course/" + order.getSubject().getId());
         log.info("Order paid: order={}, user={}, subject={}, amount={}",
                 order.getId(), order.getUser().getId(), order.getSubject().getId(), order.getAmount());
         return order;

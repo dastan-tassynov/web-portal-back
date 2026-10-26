@@ -65,6 +65,12 @@ public class AppProperties {
         private String adsDir;
         @NotBlank
         private String documentsDir;
+        /** Файлы пользователей (документы об образовании). Не отдаются публично. */
+        @NotBlank
+        private String userFilesDir = "./storage/user-files";
+        /** PDF-планы курсов. */
+        @NotBlank
+        private String coursePlansDir = "./storage/course-plans";
     }
 
     @Getter

@@ -28,8 +28,10 @@ public class FileStorageService {
 
     public static final Set<String> VIDEO_EXTENSIONS = Set.of("mp4", "webm", "mov", "m4v");
     public static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
+    public static final Set<String> DOCUMENT_EXTENSIONS = Set.of("pdf", "jpg", "jpeg", "png");
+    public static final Set<String> PDF_EXTENSIONS = Set.of("pdf");
 
-    public Path store(MultipartFile file, String directory, Set<String> allowedExtensions, String contentTypePrefix) {
+    public Path store(MultipartFile file, String directory, Set<String> allowedExtensions, String... contentTypePrefixes) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Файл не выбран");
         }
@@ -38,7 +40,8 @@ public class FileStorageService {
             throw new BadRequestException("Недопустимый тип файла. Разрешено: " + String.join(", ", allowedExtensions));
         }
         String contentType = file.getContentType();
-        if (contentType != null && !contentType.toLowerCase(Locale.ROOT).startsWith(contentTypePrefix)) {
+        if (contentType != null && java.util.Arrays.stream(contentTypePrefixes)
+                .noneMatch(prefix -> contentType.toLowerCase(Locale.ROOT).startsWith(prefix))) {
             throw new BadRequestException("Недопустимый тип файла");
         }
 
@@ -63,6 +66,16 @@ public class FileStorageService {
         } catch (IOException | RuntimeException e) {
             log.warn("Failed to delete file {}: {}", path, e.getMessage());
         }
+    }
+
+    /** Безопасное имя для показа: только имя файла, без путей и управляющих символов. */
+    public static String displayName(String original) {
+        String name = StringUtils.getFilename(original == null ? "" : original.replace('\\', '/'));
+        name = name == null ? "" : name.replaceAll("[\\p{Cntrl}\"<>|]", "").trim();
+        if (name.isEmpty()) {
+            return "document";
+        }
+        return name.length() > 150 ? name.substring(name.length() - 150) : name;
     }
 
     private static String extensionOf(String filename) {

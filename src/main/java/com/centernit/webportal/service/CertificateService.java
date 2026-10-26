@@ -6,6 +6,7 @@ import com.centernit.webportal.dto.course.CertificateVerificationResponse;
 import com.centernit.webportal.exception.ForbiddenException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.Certificate;
+import com.centernit.webportal.model.NotificationType;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.User;
 import com.centernit.webportal.model.UserCourseProgress;
@@ -64,6 +65,7 @@ public class CertificateService {
     private final CourseAccessService accessService;
     private final LocalizedContentService localizedContent;
     private final OrleuClient orleuClient;
+    private final NotificationService notificationService;
     private final AppProperties properties;
     private final Clock clock;
 
@@ -158,6 +160,9 @@ public class CertificateService {
         certificate.setCertificateNumber(String.valueOf(CERTIFICATE_NUMBER_OFFSET + certificate.getId()));
         log.info("Certificate issued: number={}, user={}, subject={}",
                 certificate.getCertificateNumber(), user.getId(), subject.getId());
+
+        notificationService.notify(user, NotificationType.CERTIFICATE_ISSUED,
+                localizedContent.subjectTitle(subject, language), "/profile/certificates");
 
         LocalDate end = certificate.getIssuedAt().toLocalDate();
         orleuClient.sendCertificate(new OrleuClient.CertificateRecord(

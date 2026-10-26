@@ -84,6 +84,9 @@ public class CourseCatalogService {
                             .title(localizedContent.subjectTitle(subject, t))
                             .description(localizedContent.subjectDescription(subject, t))
                             .programCode(subject.getProgramCode())
+                            .directionId(subject.getDirection() != null ? subject.getDirection().getId() : null)
+                            .directionTitle(subject.getDirection() != null
+                                    ? CourseDetailsService.title(subject.getDirection(), language) : null)
                             .hours(subject.getHours())
                             .price(subject.getPrice())
                             .free(subject.isFree())

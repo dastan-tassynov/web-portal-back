@@ -25,6 +25,16 @@ public class CurrentUserService {
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Требуется авторизация"));
     }
 
+    /** Пользователь, если запрос авторизован (для публичных страниц с персональными данными). */
+    public java.util.Optional<User> findCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return java.util.Optional.empty();
+        }
+        return userRepository.findByUsername(authentication.getName());
+    }
+
     public String getCurrentUsername() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()

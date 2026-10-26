@@ -36,6 +36,17 @@ public class Subject {
     @Column(nullable = false, length = 2)
     private String language;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "direction_id")
+    private Direction direction;
+
+    /** «Что освоите / задачи курса» — по одной задаче на строку. */
+    @Column(columnDefinition = "TEXT")
+    private String objectives;
+
+    /** PDF-план курса на диске (кнопка «Скачать план»). */
+    private String planPath;
+
     /** Цена в тенге. null или 0 — курс бесплатный. */
     @Column(precision = 12, scale = 2)
     private BigDecimal price;

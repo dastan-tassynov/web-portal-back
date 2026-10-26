@@ -25,6 +25,7 @@ public class ProgressService {
     private final UserCourseProgressRepository progressRepository;
     private final LessonRepository lessonRepository;
     private final CourseAccessService accessService;
+    private final ActivityService activityService;
 
     @Transactional(readOnly = true)
     public ProgressResponse getProgress(User user, Long subjectId) {
@@ -51,6 +52,7 @@ public class ProgressService {
         if (next > current) {
             progress.setCurrentStepOrder(next);
         }
+        activityService.recordToday(user);
         return toResponse(progress);
     }
 
@@ -68,6 +70,7 @@ public class ProgressService {
             progress.setCurrentStepOrder(progress.getCurrentStepOrder() + 1);
         }
         boolean finished = lesson.getStepOrder() >= maxStep;
+        activityService.recordToday(user);
         return new LessonCompleteResponse(progress.getCurrentStepOrder(), finished);
     }
 
