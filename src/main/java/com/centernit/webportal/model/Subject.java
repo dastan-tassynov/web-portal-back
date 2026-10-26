@@ -1,34 +1,46 @@
 package com.centernit.webportal.model;
 
-import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
-import lombok.ToString;
 
 import javax.persistence.*;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "portal_subjects")
 @Getter
 @Setter
-@ToString
 public class Subject {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Название на основном языке курса (переводы — в {@link SubjectTranslation}). */
     @Column(nullable = false, unique = true)
-    private String title; // Название предмета (например: "Математика", "Физика")
+    private String title;
 
     @Column(columnDefinition = "TEXT")
-    private String description; // Краткое описание курса
+    private String description;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")
     private User createdBy;
 
-    private Integer hours; // Количество часов курса (например: 72, 80)
+    /** Количество академических часов (72, 80...). */
+    private Integer hours;
+
+    /** Код образовательной программы — по нему курсы группируются на дашборде. */
     private String programCode;
-    @Column(nullable =false, length = 2)
+
+    /** Основной язык курса: "RU" / "KZ" (см. {@link com.centernit.webportal.common.Language}). */
+    @Column(nullable = false, length = 2)
     private String language;
+
+    /** Цена в тенге. null или 0 — курс бесплатный. */
+    @Column(precision = 12, scale = 2)
+    private BigDecimal price;
+
+    public boolean isFree() {
+        return price == null || price.signum() <= 0;
+    }
 }

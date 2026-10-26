@@ -1,13 +1,15 @@
 package com.centernit.webportal.model;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.ToString;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import javax.persistence.*;
 
 @Entity
 @Table(name = "portal_quiz_answers")
-@Data
+@Getter
+@Setter
 @ToString(exclude = "question")
 public class QuizAnswer {
     @Id

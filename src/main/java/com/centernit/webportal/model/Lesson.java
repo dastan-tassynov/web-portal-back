@@ -1,13 +1,15 @@
 package com.centernit.webportal.model;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Type;
 
 import javax.persistence.*;
 
 @Entity
 @Table(name = "portal_lessons")
-@Data
+@Getter
+@Setter
 public class Lesson {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

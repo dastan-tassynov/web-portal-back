@@ -1,25 +1,33 @@
 package com.centernit.webportal.service;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.centernit.webportal.config.AppProperties;
+import com.centernit.webportal.exception.NotFoundException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.FileNotFoundException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.regex.Pattern;
 
+/** Публичные PDF (образовательные программы на лендингах). */
 @Service
+@RequiredArgsConstructor
 public class DocumentService {
-    // Путь к папке, где лежат PDF, например: /var/www/uploads/docs/
-    @Value("${app.upload.dir}")
-    private String uploadDir;
 
-    public File getFileAsResource(String id) throws FileNotFoundException {
-        // Убираем потенциально опасные символы для безопасности
-        String cleanId = id.replaceAll("[^a-zA-Z0-9._-]", "");
-        File file = new File(uploadDir + File.separator + cleanId + ".pdf");
+    private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9_-]{1,100}");
 
-        if (!file.exists()) {
-            throw new FileNotFoundException("Файл не найден: " + cleanId);
+    private final AppProperties properties;
+
+    public File getPdf(String id) {
+        if (id == null || !SAFE_ID.matcher(id).matches()) {
+            throw new NotFoundException("Документ не найден");
         }
-        return file;
+        Path dir = Paths.get(properties.getStorage().getDocumentsDir()).toAbsolutePath().normalize();
+        Path file = dir.resolve(id + ".pdf").normalize();
+        if (!file.startsWith(dir) || !file.toFile().isFile()) {
+            throw new NotFoundException("Документ не найден");
+        }
+        return file.toFile();
     }
 }

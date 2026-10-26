@@ -1,19 +1,28 @@
 package com.centernit.webportal.model;
-import lombok.Data;
+
+import lombok.Getter;
+import lombok.Setter;
+
 import javax.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Пользователь портала. Сущность никогда не отдаётся в API напрямую (там хэш пароля и ИИН) —
+ * только через DTO.
+ */
 @Entity
 @Table(name = "portal_users")
-@Data
+@Getter
+@Setter
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Логин — e-mail. */
     @Column(unique = true, nullable = false)
-    private String username; // ИИН или email для входа
+    private String username;
 
     @Column(nullable = false)
     private String password;
@@ -28,4 +37,17 @@ public class User {
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
     private Set<Role> roles = new HashSet<>();
+
+    public boolean hasRole(Role role) {
+        return roles.contains(role);
+    }
+
+    /** Администраторы и суперадмины видят все курсы без оплаты. */
+    public boolean isStaff() {
+        return hasRole(Role.ROLE_ADMIN) || hasRole(Role.ROLE_SUPERADMIN);
+    }
+
+    public String getDisplayName() {
+        return fullName != null && !fullName.isBlank() ? fullName : username;
+    }
 }

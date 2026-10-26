@@ -1,76 +1,66 @@
 package com.centernit.webportal.controller;
-import com.centernit.webportal.repository.AdvertisementRepository;
+
+import com.centernit.webportal.common.Language;
+import com.centernit.webportal.dto.course.AdvertisementDTO;
+import com.centernit.webportal.dto.course.CertificateVerificationResponse;
+import com.centernit.webportal.dto.course.PublicCourseDTO;
+import com.centernit.webportal.service.AdvertisementService;
+import com.centernit.webportal.service.CertificateService;
+import com.centernit.webportal.service.CourseCatalogService;
 import com.centernit.webportal.service.DocumentService;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.InputStreamResource;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import org.springframework.core.io.Resource;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
+/** Открытая часть API: доступна без авторизации. */
 @RestController
 @RequestMapping("/api/public")
-//@CrossOrigin(origins = "http://localhost:4200")
+@RequiredArgsConstructor
 public class PublicController {
-    @GetMapping("/welcome")
-    public String welcome() {
-        return "Добро пожаловать на qPortal! Базовая безопасность настроена.";
-    }
 
-    private final AdvertisementRepository advertisementRepository;
+    private final AdvertisementService advertisementService;
     private final DocumentService documentService;
+    private final CertificateService certificateService;
+    private final CourseCatalogService catalogService;
 
-    // Не забудь внедрить репозиторий через конструктор PublicController!
-    public PublicController(AdvertisementRepository advertisementRepository, DocumentService documentService) {
-        this.advertisementRepository = advertisementRepository;
-        this.documentService = documentService;
+    @GetMapping("/courses")
+    public ResponseEntity<List<PublicCourseDTO>> courses(Language lang) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePublic())
+                .body(catalogService.getPublicCatalog(lang));
     }
 
-    // 1. Получить список всех активных баннеров для карусели/сетки на фронтенде
-// Маршрут: GET /api/public/advertisements/active
     @GetMapping("/advertisements/active")
-    public ResponseEntity<?> getActiveAds() {
-        return ResponseEntity.ok(advertisementRepository.findByActiveTrueOrderByCreatedAtDesc());
+    public List<AdvertisementDTO> activeAdvertisements() {
+        return advertisementService.getActive();
     }
-    @Value("${storage.adv-dir}")
-    private String advDir;
-
-    // 2. Отдача физического файла картинки баннера в браузер
-// Маршрут: GET /api/public/advertisements/images/{fileName}
-//    @GetMapping("/advertisements/images/{fileName}")
-//    public ResponseEntity<org.springframework.core.io.Resource> getAdImage(@PathVariable String fileName) {
-//        try {
-//            Path filePath = Paths.get(advDir).resolve(fileName).normalize();
-//            org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(filePath.toUri());
-//
-//            if (resource.exists()) {
-//                return ResponseEntity.ok()
-//                        .contentType(MediaType.IMAGE_JPEG) // Или определять динамически
-//                        .body(resource);
-//            } else {
-//                return ResponseEntity.notFound().build();
-//            }
-//        } catch (Exception e) {
-//            return ResponseEntity.internalServerError().build();
-//        }
-//    }
 
     @GetMapping("/documents/{id}")
-    public ResponseEntity<Resource> streamPdf(@PathVariable String id) throws FileNotFoundException {
-        File file = documentService.getFileAsResource(id);
-        InputStreamResource resource = new InputStreamResource(new FileInputStream(file));
-
+    public ResponseEntity<Resource> document(@PathVariable String id) {
+        File file = documentService.getPdf(id);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"document.pdf\"")
-                .contentLength(file.length())
                 .contentType(MediaType.APPLICATION_PDF)
-                .body(resource);
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(file.getName()).build().toString())
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
+                .body(new FileSystemResource(file));
+    }
+
+    /** Проверка подлинности сертификата по QR/ссылке. */
+    @GetMapping("/verify/certificate/{uuid}")
+    public CertificateVerificationResponse verifyCertificate(@PathVariable String uuid) {
+        return certificateService.verify(uuid);
     }
 }

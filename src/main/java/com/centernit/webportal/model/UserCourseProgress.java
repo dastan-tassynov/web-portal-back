@@ -1,6 +1,7 @@
 package com.centernit.webportal.model;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import javax.persistence.*;
 import java.time.LocalDateTime;
 
@@ -8,7 +9,8 @@ import java.time.LocalDateTime;
 @Table(name = "portal_user_progress", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"user_id", "subject_id"})
 })
-@Data
+@Getter
+@Setter
 public class UserCourseProgress {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

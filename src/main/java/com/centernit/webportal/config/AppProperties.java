@@ -1,0 +1,110 @@
+package com.centernit.webportal.config;
+
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
+
+import javax.validation.Valid;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Типизированные настройки приложения (префикс {@code app.*} в application.properties).
+ * Приложение не стартует, если обязательные значения не заданы.
+ */
+@Getter
+@Setter
+@Validated
+@ConfigurationProperties(prefix = "app")
+public class AppProperties {
+
+    @Valid
+    private final Jwt jwt = new Jwt();
+    @Valid
+    private final Cors cors = new Cors();
+    @Valid
+    private final Storage storage = new Storage();
+    @Valid
+    private final Orleu orleu = new Orleu();
+    @Valid
+    private final Quiz quiz = new Quiz();
+    @Valid
+    private final Payment payment = new Payment();
+
+    @Getter
+    @Setter
+    public static class Jwt {
+        /** Base64-секрет, минимум 32 байта после декодирования. */
+        @NotBlank(message = "Не задан JWT_SECRET")
+        private String secret;
+        @NotNull
+        private Duration expiration = Duration.ofHours(24);
+        /** Время жизни ссылки на видео (подписанный токен в URL). */
+        @NotNull
+        private Duration streamTokenTtl = Duration.ofHours(4);
+    }
+
+    @Getter
+    @Setter
+    public static class Cors {
+        private List<String> allowedOrigins = new ArrayList<>();
+    }
+
+    @Getter
+    @Setter
+    public static class Storage {
+        @NotBlank
+        private String videoDir;
+        @NotBlank
+        private String adsDir;
+        @NotBlank
+        private String documentsDir;
+    }
+
+    @Getter
+    @Setter
+    public static class Orleu {
+        private String apiUrl;
+        private String bin;
+        /** Пустой токен = интеграция отключена. */
+        private String token;
+        private String verifyUrl;
+
+        public boolean isEnabled() {
+            return token != null && !token.isBlank() && apiUrl != null && !apiUrl.isBlank();
+        }
+    }
+
+    @Getter
+    @Setter
+    public static class Quiz {
+        @Min(1)
+        private int questionsPerAttempt = 10;
+        @Min(1)
+        @Max(100)
+        private int passingScorePercent = 70;
+    }
+
+    @Getter
+    @Setter
+    public static class Payment {
+        @Valid
+        private final Kaspi kaspi = new Kaspi();
+    }
+
+    @Getter
+    @Setter
+    public static class Kaspi {
+        private boolean stubEnabled;
+        private boolean callbackEnabled;
+        private List<String> allowedIps = new ArrayList<>();
+        private String callbackUsername;
+        private String callbackPassword;
+    }
+}

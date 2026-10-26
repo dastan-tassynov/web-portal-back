@@ -1,11 +1,13 @@
 package com.centernit.webportal.model;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import javax.persistence.*;
 
 @Entity
 @Table(name = "portal_lesson_videos")
-@Data
+@Getter
+@Setter
 public class LessonVideo {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Runtime / secrets ###
+hs_err_pid*
+*.mdmp
+storage/
+.env
+application-local.properties

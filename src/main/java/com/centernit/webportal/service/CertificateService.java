@@ -1,8 +1,18 @@
 package com.centernit.webportal.service;
-import com.centernit.webportal.model.*;
+
+import com.centernit.webportal.common.Language;
+import com.centernit.webportal.config.AppProperties;
+import com.centernit.webportal.dto.course.CertificateVerificationResponse;
+import com.centernit.webportal.exception.ForbiddenException;
+import com.centernit.webportal.exception.NotFoundException;
+import com.centernit.webportal.model.Certificate;
+import com.centernit.webportal.model.Subject;
+import com.centernit.webportal.model.User;
+import com.centernit.webportal.model.UserCourseProgress;
 import com.centernit.webportal.repository.CertificateRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.centernit.webportal.repository.UserCourseProgressRepository;
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
@@ -10,305 +20,254 @@ import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.font.PdfFont;
 import com.itextpdf.kernel.font.PdfFontFactory;
-import com.itextpdf.kernel.pdf.*;
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
+import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.kernel.pdf.canvas.PdfCanvas;
 import com.itextpdf.layout.Document;
 import com.itextpdf.layout.element.Image;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.UUID;
 
+/**
+ * Выдача сертификатов и приложений к ним (PDF поверх шаблонов из resources/templates).
+ * Координаты текста на бланке сохранены как были.
+ */
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class CertificateService {
+
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final String FONT = "templates/roboto.ttf";
+    private static final int CERTIFICATE_NUMBER_OFFSET = 10_000;
+    private static final int DEFAULT_HOURS = 80;
+    /** Обучение длится 2 недели: дата начала для реестра = дата выдачи − 14 дней. */
+    private static final int COURSE_DURATION_DAYS = 14;
+
     private final CertificateRepository certificateRepository;
+    private final UserCourseProgressRepository progressRepository;
+    private final CourseAccessService accessService;
+    private final LocalizedContentService localizedContent;
+    private final OrleuClient orleuClient;
+    private final AppProperties properties;
+    private final Clock clock;
 
-    // Базовый веб-адрес государственного реестра для генерации QR-кодов
-    private final String BASE_PORTAL_URL = "https://db.orleu-edu.kz/Certificate/MyCertificate";
-    private static final String ORLEU_API_URL = "https://api.orleu-edu.kz/import?bin=110440021267";
-    private static final String AUTH_TOKEN = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiY2VudHItYmlsaW1AbGlzdC5ydSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkFQSVVzZXIiLCJuYmYiOjE3NDMwNTM3MzUsImV4cCI6MTkwMDczMzczNSwiaXNzIjoiYXBpLm9ybGV1LWVkdS5reiIsImF1ZCI6Ik9ybGV1Q2xpZW50In0.qRxm9c6GDS1pgtT4PkC3jT180MXDoB7ibVFlLXJv20k";
+    @Transactional
+    public byte[] generateCertificate(User user, Long subjectId, Language language, boolean useStamp) {
+        Subject subject = requireCompletedCourse(user, subjectId);
+        Certificate certificate = certificateRepository.findByUserIdAndSubjectId(user.getId(), subjectId)
+                .orElseGet(() -> issue(user, subject, language));
 
-    public CertificateService(CertificateRepository certificateRepository) {
-        this.certificateRepository = certificateRepository;
+        String template = "templates/" + (language == Language.KZ
+                ? (useStamp ? "KKYESSTAMP.pdf" : "KKNOSTAMP.pdf")
+                : (useStamp ? "RUYESSTAMP.pdf" : "RUNOSTAMP.pdf"));
+        String courseTitle = localizedContent.subjectTitle(subject, language);
+        String verificationUrl = UriComponentsBuilder.fromHttpUrl(properties.getOrleu().getVerifyUrl())
+                .queryParam("certnumber", certificate.getCertificateNumber())
+                .queryParam("iin", user.getIin())
+                .toUriString();
+
+        try (PdfTemplate pdf = PdfTemplate.open(template)) {
+            PdfCanvas canvas = pdf.canvas();
+            float pageWidth = pdf.document().getDefaultPageSize().getWidth();
+
+            text(canvas, pdf.font(), 16, 620, 110, certificate.getIssuedAt().format(DATE_FORMAT));
+            centered(canvas, pdf.font(), 24, pageWidth / 2, 305, user.getFullName());
+            float courseY = 250;
+            for (String line : splitIntoTwoLines(courseTitle, 7)) {
+                centered(canvas, pdf.font(), 17, pageWidth / 2, courseY, line);
+                courseY -= 25;
+            }
+            text(canvas, pdf.font(), 14, 400, 361, certificate.getCertificateNumber());
+
+            Image qr = new Image(ImageDataFactory.create(qrCode(verificationUrl)));
+            qr.setFixedPosition(63, 65);
+            pdf.layout().add(qr);
+            return pdf.finish();
+        }
     }
 
-    private float getTextWidth(String text, PdfFont font, float fontSize) {
-        if (text == null || text.isEmpty()) return 0;
-        return font.getWidth(text, fontSize);
+    @Transactional(readOnly = true)
+    public byte[] generateAppendix(User user, Long subjectId, boolean useStamp) {
+        requireCompletedCourse(user, subjectId);
+        String template = "templates/" + (useStamp ? "APPFINALSTAMP.pdf" : "APP_BEZ_STAMP.pdf");
+        try (PdfTemplate pdf = PdfTemplate.open(template)) {
+            text(pdf.canvas(), pdf.font(), 14, 180, 565, user.getFullName());
+            return pdf.finish();
+        }
     }
 
-    private void showCenteredText(PdfCanvas canvas, String text, PdfFont font, float fontSize, float x, float y) {
-        if (text == null || text.trim().isEmpty()) return;
-        canvas.beginText()
-                .setFontAndSize(font, fontSize)
-                .moveText((x - getTextWidth(text, font, fontSize) / 2) + 130, y)
-                .showText(text)
-                .endText();
+    @Transactional(readOnly = true)
+    public CertificateVerificationResponse verify(String uuid) {
+        Certificate cert = certificateRepository.findByUuid(uuid)
+                .orElseThrow(() -> new NotFoundException("Документ с данным кодом не найден в системе"));
+        Language language = Language.from(cert.getLang());
+        return new CertificateVerificationResponse(
+                "VALID",
+                cert.getCertificateNumber(),
+                cert.getUser().getFullName(),
+                localizedContent.subjectTitle(cert.getSubject(), language),
+                cert.getIssuedAt().toLocalDate());
     }
 
-    private String[] splitIntoMaxTwoLines(String text, int maxWordsPerLine) {
-        if (text == null || text.trim().isEmpty()) {
+    private Subject requireCompletedCourse(User user, Long subjectId) {
+        Subject subject = accessService.getSubject(subjectId);
+        accessService.requireAccess(user, subject);
+        boolean completed = progressRepository.findByUserIdAndSubjectId(user.getId(), subjectId)
+                .map(UserCourseProgress::isCompleted)
+                .orElse(false);
+        if (!completed) {
+            throw new ForbiddenException("Сертификат доступен после успешной сдачи теста");
+        }
+        return subject;
+    }
+
+    private Certificate issue(User user, Subject subject, Language language) {
+        Certificate certificate = new Certificate();
+        certificate.setUuid(UUID.randomUUID().toString());
+        certificate.setUser(user);
+        certificate.setSubject(subject);
+        certificate.setIssuedAt(LocalDateTime.now(clock));
+        certificate.setLang(language.uiCode());
+        certificate = certificateRepository.save(certificate);
+        // Номер выводится из ID, поэтому нужна вторая запись после получения ID
+        certificate.setCertificateNumber(String.valueOf(CERTIFICATE_NUMBER_OFFSET + certificate.getId()));
+        log.info("Certificate issued: number={}, user={}, subject={}",
+                certificate.getCertificateNumber(), user.getId(), subject.getId());
+
+        LocalDate end = certificate.getIssuedAt().toLocalDate();
+        orleuClient.sendCertificate(new OrleuClient.CertificateRecord(
+                user.getFullName(),
+                user.getIin(),
+                certificate.getCertificateNumber(),
+                end.minusDays(COURSE_DURATION_DAYS),
+                end,
+                subject.getHours() != null ? subject.getHours() : DEFAULT_HOURS,
+                subject.getProgramCode() != null ? subject.getProgramCode() : "PROG-DEFAULT"));
+        return certificate;
+    }
+
+    // ------------------------------------------------------------------ PDF helpers
+
+    private static void text(PdfCanvas canvas, PdfFont font, float size, float x, float y, String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        canvas.beginText().setFontAndSize(font, size).moveText(x, y).showText(value).endText();
+    }
+
+    /** Центрирование со сдвигом +130 — так устроен бланк (левая колонка занята гербом и QR). */
+    private static void centered(PdfCanvas canvas, PdfFont font, float size, float centerX, float y, String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        float x = centerX - font.getWidth(value, size) / 2 + 130;
+        text(canvas, font, size, x, y, value);
+    }
+
+    static String[] splitIntoTwoLines(String text, int maxWordsPerLine) {
+        if (text == null || text.isBlank()) {
             return new String[]{"-"};
         }
         String[] words = text.trim().split("\\s+");
-        int totalWords = words.length;
-
-        if (totalWords <= maxWordsPerLine) {
+        if (words.length <= maxWordsPerLine) {
             return new String[]{text.trim()};
         }
-
-        int half = (int) Math.ceil(totalWords / 2.0);
-        StringBuilder line1 = new StringBuilder();
-        StringBuilder line2 = new StringBuilder();
-
-        for (int i = 0; i < totalWords; i++) {
-            if (i < half) {
-                if (line1.length() > 0) line1.append(" ");
-                line1.append(words[i]);
-            } else {
-                if (line2.length() > 0) line2.append(" ");
-                line2.append(words[i]);
-            }
-        }
-        return new String[]{line1.toString(), line2.toString()};
+        int half = (int) Math.ceil(words.length / 2.0);
+        return new String[]{
+                String.join(" ", java.util.Arrays.copyOfRange(words, 0, half)),
+                String.join(" ", java.util.Arrays.copyOfRange(words, half, words.length))
+        };
     }
 
-    private byte[] generateQRCodeBytes(String text) throws Exception {
-        System.out.println("⚙️ [СЕРВИС] Генерация QR-кода для ссылки: " + text);
-        QRCodeWriter qrCodeWriter = new QRCodeWriter();
-        // Уменьшили габариты матрицы со 110 до 100, чтобы QR-код был компактнее и аккуратнее
-        BitMatrix bitMatrix = qrCodeWriter.encode(text, BarcodeFormat.QR_CODE, 100, 100);
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            MatrixToImageWriter.writeToStream(bitMatrix, "PNG", baos);
-            return baos.toByteArray();
+    private static byte[] qrCode(String text) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 100, 100);
+            MatrixToImageWriter.writeToStream(matrix, "PNG", out);
+            return out.toByteArray();
+        } catch (WriterException | IOException e) {
+            throw new IllegalStateException("Не удалось сгенерировать QR-код", e);
         }
     }
 
-    @Transactional
-    public byte[] generateCertificatePdf(User user, Subject subject, String lang, boolean useStamp) throws Exception {
-        System.out.println("🏃‍♂️ [СЕРВИС] Метод generateCertificatePdf запущен.");
+    /** Открытый шаблон PDF + встроенный шрифт. Закрывается через try-with-resources. */
+    private static final class PdfTemplate implements AutoCloseable {
+        private final ByteArrayOutputStream output;
+        private final PdfDocument document;
+        private final Document layout;
+        private final PdfFont font;
+        private final PdfCanvas canvas;
+        private boolean closed;
 
-        Certificate certificate = certificateRepository.findByUserIdAndSubjectId(user.getId(), subject.getId())
-                .orElse(new Certificate());
-
-        if (certificate.getId() == null) {
-            System.out.println("🆕 [СЕРВИС] Запись сертификата отсутствует. Создаем и выполняем интеграцию...");
-            certificate.setUuid(UUID.randomUUID().toString());
-            certificate.setUser(user);
-            certificate.setSubject(subject);
-            certificate.setIssuedAt(LocalDateTime.now());
-            certificate.setLang(lang);
-
-            // Сохраняем в БД, чтобы сгенерировался ID записи
-            certificate = certificateRepository.save(certificate);
-
-            // ИСПРАВЛЕНИЕ: Генерируем чистый порядковый номер без префиксов года и знаков № (как в боте)
-            String generatedNum = String.valueOf(10000 + certificate.getId());
-            certificate.setCertificateNumber(generatedNum);
-
-            // Обновляем запись в БД с готовым номером
-            certificate = certificateRepository.save(certificate);
-            System.out.println("💾 [СЕРВИС] Сертификат успешно сохранен в PostgreSQL с номером: " + certificate.getCertificateNumber());
-
-            try {
-                DateTimeFormatter botDateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-                String startDate = certificate.getIssuedAt().toLocalDate().minusDays(14).format(botDateFormat);
-                String endDate = certificate.getIssuedAt().toLocalDate().format(botDateFormat);
-
-                String courseHours = subject.getHours() != null ? subject.getHours().toString() : "80";
-                String progCode = subject.getProgramCode() != null ? subject.getProgramCode() : "PROG-DEFAULT";
-
-                System.out.println("📡 [СЕРВИС] Запускаем метод отправки в Орлеу...");
-                sendCertificateToOrleu(user.getFullName(), user.getIin(), endDate, startDate, certificate.getCertificateNumber(), courseHours, progCode, certificate.getIssuedAt().getYear());
-            } catch (Exception e) {
-                System.err.println("❌ [СЕРВИС] Ошибка вызова интеграции Өрлеу (продолжаем генерацию PDF): " + e.getMessage());
-            }
-        } else {
-            System.out.println("📜 [СЕРВИС] Сертификат найден в БД. Перегенерация PDF файла для номера: " + certificate.getCertificateNumber());
+        private PdfTemplate(ByteArrayOutputStream output, PdfDocument document, PdfFont font) {
+            this.output = output;
+            this.document = document;
+            this.layout = new Document(document);
+            this.font = font;
+            this.canvas = new PdfCanvas(document.getFirstPage());
         }
 
-        String templateName = "templates/" + ("kk".equalsIgnoreCase(lang) ?
-                (useStamp ? "KKYESSTAMP.pdf" : "KKNOSTAMP.pdf") :
-                (useStamp ? "RUYESSTAMP.pdf" : "RUNOSTAMP.pdf"));
-
-        System.out.println("📂 [СЕРВИС] Загрузка шаблона: " + templateName);
-        ClassPathResource templateResource = new ClassPathResource(templateName);
-        ClassPathResource fontResource = new ClassPathResource("templates/roboto.ttf");
-
-        System.out.println("🛠️ [СЕРВИС] Инициализация iText Reader и Writer...");
-        ByteArrayOutputStream resultOutputStream = new ByteArrayOutputStream();
-
-        if (!templateResource.exists()) {
-            throw new RuntimeException("Файл шаблона не найден в ресурсах: " + templateName);
-        }
-        if (!fontResource.exists()) {
-            throw new RuntimeException("Файл шрифта roboto.ttf не найден в ресурсах!");
-        }
-
-        try (PdfReader reader = new PdfReader(templateResource.getInputStream());
-             PdfWriter writer = new PdfWriter(resultOutputStream);
-             PdfDocument pdfDoc = new PdfDocument(reader, writer)) {
-
-            Document document = new Document(pdfDoc);
-            System.out.println("🔤 [СЕРВИС] Чтение шрифта Roboto в байты...");
-            byte[] fontBytes;
-            try (InputStream is = fontResource.getInputStream()) {
-                fontBytes = is.readAllBytes();
+        static PdfTemplate open(String templatePath) {
+            ClassPathResource template = new ClassPathResource(templatePath);
+            ClassPathResource fontResource = new ClassPathResource(FONT);
+            if (!template.exists() || !fontResource.exists()) {
+                throw new IllegalStateException("Не найден шаблон или шрифт: " + templatePath);
             }
-            PdfFont font = PdfFontFactory.createFont(fontBytes, PdfEncodings.IDENTITY_H, PdfFontFactory.EmbeddingStrategy.PREFER_EMBEDDED);
-
-            System.out.println("🎨 [СЕРВИС] Получение холста страницы...");
-            PdfPage page = pdfDoc.getFirstPage();
-            PdfCanvas canvas = new PdfCanvas(page);
-
-            float pageWidth = pdfDoc.getDefaultPageSize().getWidth();
-            String formattedIssueDate = certificate.getIssuedAt().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
-
-            System.out.println("✍️ [СЕРВИС] Нанесение текста на холст...");
-            // 1. Дата
-            canvas.beginText().setFontAndSize(font, 16).moveText(620, 110).showText(formattedIssueDate).endText();
-
-            // 2. ФИО
-            showCenteredText(canvas, user.getFullName(), font, 24, pageWidth / 2, 305);
-
-            // 3. Курс
-            String titleText = (subject.getTitle() != null) ? subject.getTitle() : "Тестовый курс";
-            String[] courseLines = splitIntoMaxTwoLines(titleText, 7);
-            float courseY = 250;
-            for (String line : courseLines) {
-                showCenteredText(canvas, line, font, 17, pageWidth / 2, courseY);
-                courseY -= 25;
+            try (InputStream fontStream = fontResource.getInputStream()) {
+                byte[] fontBytes = fontStream.readAllBytes();
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                PdfDocument document = new PdfDocument(new PdfReader(template.getInputStream()), new PdfWriter(output));
+                PdfFont font = PdfFontFactory.createFont(fontBytes, PdfEncodings.IDENTITY_H,
+                        PdfFontFactory.EmbeddingStrategy.PREFER_EMBEDDED);
+                return new PdfTemplate(output, document, font);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Не удалось открыть шаблон " + templatePath, e);
             }
-
-            // 4. Номер сертификата (ИСПРАВЛЕНИЕ: убран лишний префикс-пробел " ")
-            canvas.beginText().setFontAndSize(font, 14).moveText(400, 361).showText(certificate.getCertificateNumber()).endText();
-
-            System.out.println("📷 [СЕРВИС] Добавление QR-кода верификации государственного реестра...");
-
-            String verificationUrl = BASE_PORTAL_URL + "?certnumber=" + certificate.getCertificateNumber() + "&iin=" + user.getIin();
-            byte[] qrBytes = generateQRCodeBytes(verificationUrl);
-
-            Image qrImage = new Image(ImageDataFactory.create(qrBytes));
-
-            // ИСПРАВЛЕНИЕ КООРДИНАТ: Сдвинули по оси X влево (с 80 на 63), чтобы QR-код встал ровно по центру
-            // левой области бланка и перестал налезать на надпись "Директор"
-            qrImage.setFixedPosition(63, 65);
-            document.add(qrImage);
-
-            System.out.println("🔒 [СЕРВИС] Закрытие iText документа...");
-            document.close();
-
-            System.out.println("✨ [СЕРВИС] Генерация массива байт PDF успешно завершена.");
-            return resultOutputStream.toByteArray();
         }
-    }
 
-    @Transactional
-    public byte[] generateAppendixPdf(User user, Subject subject, boolean useStamp) throws Exception {
-        System.out.println("🏃‍♂️ [СЕРВИС] Метод generateAppendixPdf запущен.");
-        String templateName = "templates/" + (useStamp ? "APPFINALSTAMP.pdf" : "APP_BEZ_STAMP.pdf");
-
-        ClassPathResource templateResource = new ClassPathResource(templateName);
-        ClassPathResource fontResource = new ClassPathResource("templates/roboto.ttf");
-
-        ByteArrayOutputStream resultOutputStream = new ByteArrayOutputStream();
-
-        try (PdfReader reader = new PdfReader(templateResource.getInputStream());
-             PdfWriter writer = new PdfWriter(resultOutputStream);
-             PdfDocument pdfDoc = new PdfDocument(reader, writer)) {
-
-            Document document = new Document(pdfDoc);
-            byte[] fontBytes;
-            try (InputStream is = fontResource.getInputStream()) {
-                fontBytes = is.readAllBytes();
-            }
-            PdfFont font = PdfFontFactory.createFont(fontBytes, PdfEncodings.IDENTITY_H, PdfFontFactory.EmbeddingStrategy.PREFER_EMBEDDED);
-
-            PdfPage page = pdfDoc.getFirstPage();
-            PdfCanvas canvas = new PdfCanvas(page);
-
-            // Нанесение ФИО студента на бланк приложения
-            canvas.beginText().setFontAndSize(font, 14).moveText(180, 565).showText(user.getFullName()).endText();
-
-            document.close();
-            return resultOutputStream.toByteArray();
+        PdfDocument document() {
+            return document;
         }
-    }
 
-    private void sendCertificateToOrleu(
-            String fio, String iin, String endDate, String startDate,
-            String certificateNumber, String hours, String programUniq, int year) {
-        System.out.println("📤 [ОРЛЕУ СИНХРОНИЗАЦИЯ] Сборка JSON для отправки...");
-        try {
-            String[] nameParts = fio.split(" ");
-            String surname = (nameParts.length > 0) ? nameParts[0] : "";
-            String name = (nameParts.length > 1) ? nameParts[1] : "";
-            String middleName = (nameParts.length > 2) ? nameParts[2] : "";
+        Document layout() {
+            return layout;
+        }
 
-            int hh = (hours != null) ? Integer.parseInt(hours) : 0;
+        PdfFont font() {
+            return font;
+        }
 
-            DateTimeFormatter inputFormatter1 = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-            DateTimeFormatter inputFormatter2 = DateTimeFormatter.ISO_LOCAL_DATE;
-            DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        PdfCanvas canvas() {
+            return canvas;
+        }
 
-            String formattedStartDate = startDate.contains(".") ?
-                    LocalDate.parse(startDate, inputFormatter1).format(outputFormatter) :
-                    LocalDate.parse(startDate, inputFormatter2).format(outputFormatter);
+        /** Закрывает документ и возвращает готовый PDF. */
+        byte[] finish() {
+            close();
+            return output.toByteArray();
+        }
 
-            String formattedEndDate = endDate.contains(".") ?
-                    LocalDate.parse(endDate, inputFormatter1).format(outputFormatter) :
-                    LocalDate.parse(endDate, inputFormatter2).format(outputFormatter);
-
-            Map<String, Object> certificateData = new LinkedHashMap<>();
-            certificateData.put("surname", surname);
-            certificateData.put("year", String.valueOf(year));
-            certificateData.put("name", name);
-            certificateData.put("middleName", middleName);
-            certificateData.put("iin", iin);
-            certificateData.put("startingDate", formattedStartDate);
-            certificateData.put("endingDate", formattedEndDate);
-            certificateData.put("certificateNumber", certificateNumber);
-            certificateData.put("hours", hh);
-            certificateData.put("courseQualTypeId", 2);
-            certificateData.put("programmUnique", programUniq);
-
-            List<Map<String, Object>> requestBodyList = Collections.singletonList(certificateData);
-
-            ObjectMapper objectMapper = new ObjectMapper();
-            String requestBody = objectMapper.writeValueAsString(requestBodyList);
-
-            System.out.println("📤 [ОРЛЕУ СИНХРОНИЗАЦИЯ] Endpoint: " + ORLEU_API_URL + "\nТело запроса: " + requestBody);
-
-            URL url = new URL(ORLEU_API_URL);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("POST");
-            conn.setDoOutput(true);
-            conn.setRequestProperty("Content-Type", "application/json");
-            conn.setRequestProperty("Authorization", AUTH_TOKEN);
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(5000);
-
-            try (OutputStream os = conn.getOutputStream()) {
-                byte[] input = requestBody.getBytes("utf-8");
-                os.write(input, 0, input.length);
+        @Override
+        public void close() {
+            if (!closed) {
+                closed = true;
+                layout.close();
             }
-
-            int responseCode = conn.getResponseCode();
-            System.out.println("🟢 [ОРЛЕУ СИНХРОНИЗАЦИЯ] Ответ государственного сервера: " + responseCode);
-            conn.disconnect();
-
-        } catch (Exception e) {
-            System.err.println("❌ [ОРЛЕУ СИНХРОНИЗАЦИЯ] Сбой интеграционного HTTP запроса:");
-            e.printStackTrace();
         }
     }
 }
