@@ -70,8 +70,7 @@ public class CertificateService {
     @Transactional
     public byte[] generateCertificate(User user, Long subjectId, Language language, boolean useStamp) {
         Subject subject = requireCompletedCourse(user, subjectId);
-        Certificate certificate = certificateRepository.findByUserIdAndSubjectId(user.getId(), subjectId)
-                .orElseGet(() -> issue(user, subject, language));
+        Certificate certificate = ensureIssued(user, subject, language);
 
         String template = "templates/" + (language == Language.KZ
                 ? (useStamp ? "KKYESSTAMP.pdf" : "KKNOSTAMP.pdf")
@@ -100,6 +99,16 @@ public class CertificateService {
             pdf.layout().add(qr);
             return pdf.finish();
         }
+    }
+
+    /**
+     * Регистрирует сертификат (номер + отправка в реестр Өрлеу), если его ещё нет.
+     * Вызывается при успешной сдаче теста — раньше это делал фронтенд отдельным запросом.
+     */
+    @Transactional
+    public Certificate ensureIssued(User user, Subject subject, Language language) {
+        return certificateRepository.findByUserIdAndSubjectId(user.getId(), subject.getId())
+                .orElseGet(() -> issue(user, subject, language));
     }
 
     @Transactional(readOnly = true)

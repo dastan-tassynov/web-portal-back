@@ -30,7 +30,8 @@ public class StudentQuizController {
     }
 
     @PostMapping("/submit")
-    public QuizResultResponse submit(@PathVariable Long subjectId, @Valid @RequestBody QuizSubmitRequest request) {
-        return quizService.submitAttempt(currentUser.getCurrentUser(), subjectId, request);
+    public QuizResultResponse submit(@PathVariable Long subjectId, @Valid @RequestBody QuizSubmitRequest request,
+                                     Language lang) {
+        return quizService.submitAttempt(currentUser.getCurrentUser(), subjectId, request, lang);
     }
 }

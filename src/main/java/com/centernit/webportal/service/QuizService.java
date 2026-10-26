@@ -60,6 +60,7 @@ public class QuizService {
     private final QuizAttemptRepository attemptRepository;
     private final UserCourseProgressRepository progressRepository;
     private final CourseAccessService accessService;
+    private final CertificateService certificateService;
     private final AppProperties properties;
     private final Clock clock;
 
@@ -93,7 +94,7 @@ public class QuizService {
     }
 
     @Transactional
-    public QuizResultResponse submitAttempt(User user, Long subjectId, QuizSubmitRequest request) {
+    public QuizResultResponse submitAttempt(User user, Long subjectId, QuizSubmitRequest request, Language language) {
         QuizAttempt attempt = attemptRepository.findByIdAndUserId(request.getAttemptId(), user.getId())
                 .orElseThrow(() -> new NotFoundException("Попытка теста не найдена"));
         if (!attempt.getSubject().getId().equals(subjectId)) {
@@ -121,6 +122,7 @@ public class QuizService {
         progress.setLastAttemptDate(now);
         if (passed) {
             progress.setCompleted(true);
+            certificateService.ensureIssued(user, attempt.getSubject(), language);
         }
         log.info("Quiz submitted: user={}, subject={}, score={}%, passed={}", user.getId(), subjectId, score, passed);
 
