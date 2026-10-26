@@ -12,6 +12,8 @@ public interface UserCourseProgressRepository extends JpaRepository<UserCoursePr
 
     boolean existsByUserIdAndSubjectId(Long userId, Long subjectId);
 
+    long countByIsCompletedTrue();
+
     List<UserCourseProgress> findByUserId(Long userId);
 
     @EntityGraph(attributePaths = "user")

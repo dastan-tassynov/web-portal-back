@@ -3,6 +3,16 @@ package com.centernit.webportal.controller;
 import com.centernit.webportal.common.Language;
 import com.centernit.webportal.dto.course.AdvertisementDTO;
 import com.centernit.webportal.dto.course.CertificateVerificationResponse;
+import com.centernit.webportal.dto.course.ContactRequestDTO;
+import com.centernit.webportal.dto.common.MessageResponse;
+import com.centernit.webportal.dto.course.PublicStatsDTO;
+import com.centernit.webportal.service.PublicSiteService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 import com.centernit.webportal.dto.course.PublicCourseDTO;
 import com.centernit.webportal.service.AdvertisementService;
 import com.centernit.webportal.service.CertificateService;
@@ -35,6 +45,21 @@ public class PublicController {
     private final DocumentService documentService;
     private final CertificateService certificateService;
     private final CourseCatalogService catalogService;
+    private final PublicSiteService publicSiteService;
+
+    @GetMapping("/stats")
+    public ResponseEntity<PublicStatsDTO> stats() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(10, TimeUnit.MINUTES).cachePublic())
+                .body(publicSiteService.stats());
+    }
+
+    @PostMapping("/contact")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MessageResponse contact(@Valid @RequestBody ContactRequestDTO request, HttpServletRequest http) {
+        publicSiteService.submitContactRequest(request, http.getRemoteAddr());
+        return MessageResponse.of("Заявка отправлена. Мы свяжемся с вами.");
+    }
 
     @GetMapping("/courses")
     public ResponseEntity<List<PublicCourseDTO>> courses(Language lang) {
