@@ -10,6 +10,7 @@ import java.util.List;
 public class SubjectDetailsDTO {
     private final Long id;
     private final Long directionId;
+    private final String programCode;
     private final Integer hours;
     private final String objectives;
     private final List<SubjectDetailsRequest.Author> authors;

@@ -7,6 +7,7 @@ import com.centernit.webportal.exception.ForbiddenException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.Certificate;
 import com.centernit.webportal.model.NotificationType;
+import com.centernit.webportal.model.OrleuSyncStatus;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.User;
 import com.centernit.webportal.model.UserCourseProgress;
@@ -29,6 +30,7 @@ import com.itextpdf.layout.Document;
 import com.itextpdf.layout.element.Image;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,15 +58,12 @@ public class CertificateService {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final String FONT = "templates/roboto.ttf";
     private static final int CERTIFICATE_NUMBER_OFFSET = 10_000;
-    private static final int DEFAULT_HOURS = 80;
-    /** Обучение длится 2 недели: дата начала для реестра = дата выдачи − 14 дней. */
-    private static final int COURSE_DURATION_DAYS = 14;
 
     private final CertificateRepository certificateRepository;
     private final UserCourseProgressRepository progressRepository;
     private final CourseAccessService accessService;
     private final LocalizedContentService localizedContent;
-    private final OrleuClient orleuClient;
+    private final ApplicationEventPublisher events;
     private final NotificationService notificationService;
     private final AppProperties properties;
     private final Clock clock;
@@ -164,15 +163,9 @@ public class CertificateService {
         notificationService.notify(user, NotificationType.CERTIFICATE_ISSUED,
                 localizedContent.subjectTitle(subject, language), "/profile/certificates");
 
-        LocalDate end = certificate.getIssuedAt().toLocalDate();
-        orleuClient.sendCertificate(new OrleuClient.CertificateRecord(
-                user.getFullName(),
-                user.getIin(),
-                certificate.getCertificateNumber(),
-                end.minusDays(COURSE_DURATION_DAYS),
-                end,
-                subject.getHours() != null ? subject.getHours() : DEFAULT_HOURS,
-                subject.getProgramCode() != null ? subject.getProgramCode() : "PROG-DEFAULT"));
+        // В реестр Өрлеу — после коммита, в фоне (см. OrleuSyncTriggers)
+        certificate.setOrleuStatus(properties.getOrleu().isEnabled() ? OrleuSyncStatus.PENDING : OrleuSyncStatus.SKIPPED);
+        events.publishEvent(new OrleuSyncService.CertificateIssued(certificate.getId()));
         return certificate;
     }
 

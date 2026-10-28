@@ -8,6 +8,7 @@ import com.centernit.webportal.dto.admin.SubjectDetailsDTO;
 import com.centernit.webportal.dto.admin.SubjectDetailsRequest;
 import com.centernit.webportal.dto.course.CourseDetailDTO;
 import com.centernit.webportal.dto.course.DirectionDTO;
+import com.centernit.webportal.exception.BadRequestException;
 import com.centernit.webportal.exception.ConflictException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.CourseAuthor;
@@ -153,6 +154,13 @@ public class CourseDetailsService {
                 : directionRepository.findById(request.getDirectionId())
                 .orElseThrow(() -> new NotFoundException("Направление не найдено")));
         subject.setHours(request.getHours());
+        if (request.getProgramCode() != null) {
+            String code = request.getProgramCode().trim();
+            if (code.isEmpty()) {
+                throw new BadRequestException("Код программы Өрлеу не может быть пустым");
+            }
+            subject.setProgramCode(code);
+        }
         subject.setObjectives(StringUtils.hasText(request.getObjectives()) ? request.getObjectives().trim() : null);
 
         authorRepository.deleteBySubjectId(subjectId);
@@ -212,6 +220,7 @@ public class CourseDetailsService {
     private SubjectDetailsDTO toDetailsDto(Subject subject) {
         return SubjectDetailsDTO.builder()
                 .id(subject.getId())
+                .programCode(subject.getProgramCode())
                 .directionId(subject.getDirection() != null ? subject.getDirection().getId() : null)
                 .hours(subject.getHours())
                 .objectives(subject.getObjectives())

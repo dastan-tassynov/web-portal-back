@@ -1,0 +1,43 @@
+package com.centernit.webportal.controller;
+
+import com.centernit.webportal.dto.orleu.OrleuCertificateDTO;
+import com.centernit.webportal.dto.orleu.OrleuOverviewDTO;
+import com.centernit.webportal.dto.orleu.OrleuProgramDTO;
+import com.centernit.webportal.service.OrleuAdminService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** Интеграция с реестром (LMS) Өрлеу — для администраторов. */
+@RestController
+@RequestMapping("/api/admin/orleu")
+@RequiredArgsConstructor
+public class AdminOrleuController {
+
+    private final OrleuAdminService orleuAdminService;
+
+    @GetMapping
+    public OrleuOverviewDTO overview() {
+        return orleuAdminService.overview();
+    }
+
+    @PostMapping("/certificates/{id}/resend")
+    public OrleuCertificateDTO resend(@PathVariable Long id) {
+        return orleuAdminService.resend(id);
+    }
+
+    @GetMapping("/ping")
+    public List<String> ping() {
+        return orleuAdminService.ping();
+    }
+
+    @GetMapping("/programs")
+    public List<OrleuProgramDTO> programs() {
+        return orleuAdminService.programs();
+    }
+}

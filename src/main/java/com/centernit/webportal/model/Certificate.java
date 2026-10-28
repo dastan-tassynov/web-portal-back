@@ -30,4 +30,21 @@ public class Certificate {
     private String certificateNumber; // Официальный номер (например: №2026-0001)
 
     private String lang; // Язык документа: "ru" или "kk"
+
+    // ---- передача в реестр (LMS) Өрлеу
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private OrleuSyncStatus orleuStatus;
+
+    /** Причина отказа/сбоя — показывается администратору. */
+    @Column(length = 1000)
+    private String orleuError;
+
+    private Integer orleuAttempts;
+
+    private LocalDateTime orleuSentAt;
+
+    /** ID записи слушателя в реестре (pedId) — нужен для обновления ФИО. */
+    private Long orleuPedId;
 }

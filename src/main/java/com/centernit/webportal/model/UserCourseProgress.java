@@ -34,6 +34,9 @@ public class UserCourseProgress {
 
     private LocalDateTime lastAttemptDate;
 
+    /** Дата зачисления на курс — «дата начала обучения» для реестра Өрлеу. */
+    private LocalDateTime enrolledAt;
+
     /**
      * Сколько всего попыток теста разрешено. null — по умолчанию (app.quiz.max-attempts).
      * Администратор при разблокировке добавляет ещё столько же попыток.

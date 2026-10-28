@@ -78,14 +78,30 @@ public class AppProperties {
     @Getter
     @Setter
     public static class Orleu {
-        private String apiUrl;
+        /** Выключатель отправки в реестр (LMS) Өрлеу. */
+        private boolean enabled = true;
+        /** Боевой: https://api.orleu-edu.kz, тестовый: https://api-dev.orleu.edu.kz */
+        private String baseUrl;
         private String bin;
-        /** Пустой токен = интеграция отключена. */
+        /** JWT-токен организации (без слова Bearer). Пустой — отправка выключена. */
         private String token;
         private String verifyUrl;
+        /** Тип курса ПК из справочника /coursetypes: 1 — краткосрочные, 2 — долгосрочные, 3 — переподготовка. */
+        @Min(1)
+        @Max(3)
+        private int courseQualTypeId = 2;
+        private String formOfStudy = "Дистанционная";
+        private String formOfStudyKz = "Қашықтықтан";
+        /** Сколько раз автоматически повторять отправку при сбоях связи. */
+        @Min(1)
+        private int maxRetries = 10;
 
         public boolean isEnabled() {
-            return token != null && !token.isBlank() && apiUrl != null && !apiUrl.isBlank();
+            return enabled && token != null && !token.isBlank() && baseUrl != null && !baseUrl.isBlank();
+        }
+
+        public String url(String path) {
+            return baseUrl.replaceAll("/+$", "") + path;
         }
     }
 

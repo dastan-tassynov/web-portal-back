@@ -24,6 +24,7 @@ import com.centernit.webportal.repository.UserCourseProgressRepository;
 import com.centernit.webportal.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,7 @@ public class AdminSupportService {
     private final NotificationService notificationService;
     private final CourseAccessService accessService;
     private final AppProperties properties;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -85,6 +87,7 @@ public class AdminSupportService {
         user.setFullName(ProfileNames.join(user.getLastName(), user.getFirstName(), user.getMiddleName()));
         user.setIin(iin);
         user.setPhoneNumber(StringUtils.hasText(request.getPhoneNumber()) ? request.getPhoneNumber().trim() : null);
+        events.publishEvent(new OrleuSyncService.NameChanged(user.getId()));
         log.info("Student data edited: user={} by admin={}", userId, actor.getId());
         return toDto(user);
     }
@@ -182,6 +185,8 @@ public class AdminSupportService {
             user.setFirstName(request.getFirstName());
             user.setMiddleName(request.getMiddleName());
             user.setFullName(request.getNewFullName());
+            // ФИО в реестре Өрлеу обновится после коммита
+            events.publishEvent(new OrleuSyncService.NameChanged(user.getId()));
         }
         notificationService.notify(user,
                 approved ? NotificationType.NAME_CHANGE_APPROVED : NotificationType.NAME_CHANGE_REJECTED,

@@ -4,6 +4,7 @@ import com.centernit.webportal.common.Language;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.payment.HalykPaymentDTO;
 import com.centernit.webportal.dto.payment.OrderDTO;
+import com.centernit.webportal.exception.ApiException;
 import com.centernit.webportal.exception.BadRequestException;
 import com.centernit.webportal.model.CourseOrder;
 import com.centernit.webportal.model.OrderStatus;
@@ -12,6 +13,7 @@ import com.centernit.webportal.model.User;
 import com.centernit.webportal.repository.CourseOrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,7 +79,14 @@ public class HalykPaymentService {
 
         String invoiceId = order.getExternalTransactionId();
         String postLink = postLink();
-        Map<String, Object> token = halykClient.paymentToken(invoiceId, order.getAmount(), postLink, postLink);
+        Map<String, Object> token;
+        try {
+            token = halykClient.paymentToken(invoiceId, order.getAmount(), postLink, postLink);
+        } catch (RestClientException e) {
+            log.error("Halyk token request failed: order={}, error={}", order.getId(), e.getMessage());
+            throw new ApiException(HttpStatus.BAD_GATEWAY,
+                    "Не удалось связаться с Halyk Bank. Попробуйте ещё раз через минуту.");
+        }
 
         String site = trimSlash(properties.getSiteUrl());
         Map<String, Object> payment = new LinkedHashMap<>();

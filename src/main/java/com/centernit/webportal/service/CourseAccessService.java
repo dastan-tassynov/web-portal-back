@@ -8,9 +8,11 @@ import com.centernit.webportal.model.UserCourseProgress;
 import com.centernit.webportal.repository.SubjectRepository;
 import com.centernit.webportal.repository.UserCourseProgressRepository;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDateTime;
 
 /**
  * Единое правило доступа к содержимому курса (уроки, видео, тест, сертификат).
@@ -59,6 +61,7 @@ public class CourseAccessService {
                     progress.setCompleted(false);
                     progress.setAttemptsCount(0);
                     progress.setCurrentStepOrder(1);
+                    progress.setEnrolledAt(LocalDateTime.now());
                     return progressRepository.save(progress);
                 });
     }
