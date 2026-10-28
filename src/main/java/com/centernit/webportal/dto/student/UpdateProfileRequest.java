@@ -1,9 +1,9 @@
 package com.centernit.webportal.dto.student;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import lombok.Data;
 
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 
 @Data
@@ -19,7 +19,7 @@ public class UpdateProfileRequest {
     @Size(max = 100)
     private String middleName;
 
-    @Pattern(regexp = "^$|^\\+?[\\d\\s()-]{10,20}$", message = "Некорректный номер телефона")
+    @Size(max = 30, message = PhoneNumbers.FORMAT_MESSAGE)
     private String phoneNumber;
 
     @Size(max = 150)

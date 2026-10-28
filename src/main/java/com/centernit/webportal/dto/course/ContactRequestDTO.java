@@ -1,12 +1,12 @@
 package com.centernit.webportal.dto.course;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import com.centernit.webportal.model.ContactRequest;
 import lombok.Data;
 
 import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 import java.time.LocalDateTime;
 
@@ -19,7 +19,7 @@ public class ContactRequestDTO {
     @Size(max = 200)
     private String name;
 
-    @Pattern(regexp = "^$|^\\+?[\\d\\s()-]{10,20}$", message = "Некорректный номер телефона")
+    @Size(max = 30, message = PhoneNumbers.FORMAT_MESSAGE)
     private String phone;
 
     @Email(message = "Некорректный e-mail")

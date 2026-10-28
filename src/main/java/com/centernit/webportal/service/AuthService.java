@@ -1,5 +1,6 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import com.centernit.webportal.dto.auth.AuthResponse;
 import com.centernit.webportal.dto.auth.LoginRequest;
 import com.centernit.webportal.dto.auth.RegisterRequest;
@@ -53,7 +54,7 @@ public class AuthService {
         user.setUsername(username);
         user.setIin(request.getIin());
         user.setFullName(request.getFullName().trim());
-        user.setPhoneNumber(StringUtils.hasText(request.getPhoneNumber()) ? request.getPhoneNumber().trim() : null);
+        user.setPhoneNumber(PhoneNumbers.normalize(request.getPhoneNumber()));
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.getRoles().add(Role.ROLE_USER);
         user.setEmailVerified(false);

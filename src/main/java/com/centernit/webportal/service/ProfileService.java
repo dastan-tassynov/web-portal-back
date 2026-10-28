@@ -1,5 +1,6 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.student.EducationDocumentDTO;
 import com.centernit.webportal.dto.student.ProfileDTO;
@@ -89,7 +90,7 @@ public class ProfileService {
             user.setMiddleName(middleName);
             user.setFullName(newFullName);
         }
-        user.setPhoneNumber(trimToNull(request.getPhoneNumber()));
+        user.setPhoneNumber(PhoneNumbers.normalize(request.getPhoneNumber()));
         user.setRegion(trimToNull(request.getRegion()));
         user.setPosition(trimToNull(request.getPosition()));
         user.setWorkplace(trimToNull(request.getWorkplace()));

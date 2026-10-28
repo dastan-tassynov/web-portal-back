@@ -1,5 +1,6 @@
 package com.centernit.webportal.dto.auth;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import lombok.Data;
 
 import javax.validation.constraints.Email;
@@ -27,6 +28,6 @@ public class RegisterRequest {
     @Size(max = 200, message = "ФИО слишком длинное")
     private String fullName;
 
-    @Pattern(regexp = "^$|^\\+?\\d{10,15}$", message = "Некорректный номер телефона")
+    @Size(max = 30, message = PhoneNumbers.FORMAT_MESSAGE)
     private String phoneNumber;
 }

@@ -1,5 +1,6 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import com.centernit.webportal.dto.course.ContactRequestDTO;
 import com.centernit.webportal.dto.course.PublicStatsDTO;
 import com.centernit.webportal.exception.ApiException;
@@ -59,7 +60,7 @@ public class PublicSiteService {
 
         ContactRequest request = new ContactRequest();
         request.setName(dto.getName().trim());
-        request.setPhone(trimToNull(dto.getPhone()));
+        request.setPhone(PhoneNumbers.normalize(dto.getPhone()));
         request.setEmail(trimToNull(dto.getEmail()));
         request.setMessage(trimToNull(dto.getMessage()));
         request.setCreatedAt(LocalDateTime.now(clock));

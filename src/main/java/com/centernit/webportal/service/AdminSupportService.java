@@ -1,5 +1,6 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.common.PhoneNumbers;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.support.NameChangeDTO;
 import com.centernit.webportal.dto.support.QuizLockedDTO;
@@ -86,7 +87,7 @@ public class AdminSupportService {
         user.setMiddleName(StringUtils.hasText(request.getMiddleName()) ? request.getMiddleName().trim() : null);
         user.setFullName(ProfileNames.join(user.getLastName(), user.getFirstName(), user.getMiddleName()));
         user.setIin(iin);
-        user.setPhoneNumber(StringUtils.hasText(request.getPhoneNumber()) ? request.getPhoneNumber().trim() : null);
+        user.setPhoneNumber(PhoneNumbers.normalize(request.getPhoneNumber()));
         events.publishEvent(new OrleuSyncService.NameChanged(user.getId()));
         log.info("Student data edited: user={} by admin={}", userId, actor.getId());
         return toDto(user);
