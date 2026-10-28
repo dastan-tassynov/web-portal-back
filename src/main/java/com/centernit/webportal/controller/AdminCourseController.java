@@ -54,6 +54,12 @@ public class AdminCourseController {
         return courseService.createSubject(request, currentUser.getCurrentUser());
     }
 
+    @PutMapping("/courses/subjects/{subjectId}/hidden")
+    public MessageResponse setHidden(@PathVariable Long subjectId, @RequestParam boolean hidden) {
+        courseService.setHidden(subjectId, hidden);
+        return MessageResponse.of(hidden ? "Курс скрыт из каталога" : "Курс показан в каталоге");
+    }
+
     @PutMapping("/courses/subjects/{subjectId}/price")
     public MessageResponse updatePrice(@PathVariable Long subjectId, @Valid @RequestBody UpdatePriceRequest request) {
         courseService.updatePrice(subjectId, request.getPrice());

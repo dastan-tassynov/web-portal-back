@@ -9,6 +9,8 @@ import java.util.Optional;
 public interface CertificateRepository extends JpaRepository<Certificate, Long> {
     Optional<Certificate> findByUserIdAndSubjectId(Long userId, Long subjectId);
 
+    boolean existsByUserId(Long userId);
+
     @EntityGraph(attributePaths = {"user", "subject"})
     Optional<Certificate> findByUuid(String uuid);
 }

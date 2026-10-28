@@ -7,12 +7,16 @@ import com.centernit.webportal.exception.BadRequestException;
 import com.centernit.webportal.exception.ConflictException;
 import com.centernit.webportal.exception.ForbiddenException;
 import com.centernit.webportal.exception.NotFoundException;
+import com.centernit.webportal.model.Contest;
+import com.centernit.webportal.model.ContestNomination;
 import com.centernit.webportal.model.CourseOrder;
 import com.centernit.webportal.model.NotificationType;
 import com.centernit.webportal.model.OrderStatus;
 import com.centernit.webportal.model.PaymentProvider;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.User;
+import com.centernit.webportal.repository.ContestEntryRepository;
+import com.centernit.webportal.repository.ContestNominationRepository;
 import com.centernit.webportal.repository.CourseOrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,36 +24,36 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Покупка курсов.
+ * Заказы: покупка курсов и участие в конкурсах.
  * <p>
- * Сумма всегда берётся из цены курса на сервере — клиент её не передаёт.
- * Статус PAID ставится только платёжной системой (колбэк Kaspi) или, в режиме заглушки,
- * тестовой кнопкой. После оплаты студент зачисляется на курс (создаётся запись прогресса).
+ * Сумма всегда берётся на сервере (цена курса или конкурса) — клиент её не передаёт.
+ * Статус PAID ставит только платёжная система (Halyk — по проверке статуса в банке, Kaspi — колбэком)
+ * или, в режиме заглушки, тестовая кнопка. После оплаты курса студент зачисляется на курс,
+ * после оплаты конкурса — регистрируется участником номинации.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
 
-    private static final String INVOICE_ALPHABET = "0123456789";
-    private static final int INVOICE_LENGTH = 10;
-
     private final CourseOrderRepository orderRepository;
     private final CourseAccessService accessService;
     private final LocalizedContentService localizedContent;
     private final NotificationService notificationService;
+    private final ContestNominationRepository nominationRepository;
+    private final ContestEntryRepository entryRepository;
+    private final ContestEntryRegistrar contestRegistrar;
+    private final InvoiceNumberGenerator invoiceNumbers;
     private final AppProperties properties;
     private final Clock clock;
-    private final SecureRandom random = new SecureRandom();
 
-    /** Создаёт заказ или возвращает уже открытый (повторное нажатие «Купить» не плодит заказы). */
+    /** Создаёт заказ на курс или возвращает уже открытый (повторное нажатие «Купить» не плодит заказы). */
     @Transactional
     public OrderDTO createOrder(User user, Long subjectId, Language language) {
         Subject subject = accessService.getSubject(subjectId);
@@ -63,7 +67,38 @@ public class PaymentService {
         CourseOrder order = orderRepository
                 .findFirstByUserIdAndSubjectIdAndStatusOrderByCreatedAtDesc(user.getId(), subjectId, OrderStatus.PENDING)
                 .filter(existing -> existing.getAmount().compareTo(subject.getPrice()) == 0)
-                .orElseGet(() -> newOrder(user, subject));
+                .orElseGet(() -> {
+                    CourseOrder created = baseOrder(user, subject.getPrice());
+                    created.setSubject(subject);
+                    return save(created);
+                });
+        return toDto(order, language);
+    }
+
+    /** Заказ на участие в номинации конкурса. */
+    @Transactional
+    public OrderDTO createContestOrder(User user, Long nominationId, Language language) {
+        ContestNomination nomination = nominationRepository.findById(nominationId)
+                .orElseThrow(() -> new NotFoundException("Номинация не найдена"));
+        Contest contest = nomination.getContest();
+        if (!contest.isActive()) {
+            throw new BadRequestException("Приём заявок на конкурс закрыт");
+        }
+        if (entryRepository.existsByUserIdAndNominationId(user.getId(), nominationId)) {
+            throw new ConflictException("Вы уже участвуете в этой номинации");
+        }
+        if (contest.getPrice() == null || contest.getPrice().signum() <= 0) {
+            throw new BadRequestException("Участие бесплатное — оплата не требуется");
+        }
+
+        CourseOrder order = orderRepository
+                .findFirstByUserIdAndNominationIdAndStatusOrderByCreatedAtDesc(user.getId(), nominationId, OrderStatus.PENDING)
+                .filter(existing -> existing.getAmount().compareTo(contest.getPrice()) == 0)
+                .orElseGet(() -> {
+                    CourseOrder created = baseOrder(user, contest.getPrice());
+                    created.setNomination(nomination);
+                    return save(created);
+                });
         return toDto(order, language);
     }
 
@@ -90,7 +125,7 @@ public class PaymentService {
         return toDto(order, language);
     }
 
-    /** Подтверждение оплаты платёжной системой. Идемпотентно: повтор с тем же txnId ничего не меняет. */
+    /** Подтверждение оплаты платёжной системой. Идемпотентно: повтор ничего не меняет. */
     @Transactional
     public CourseOrder markPaid(CourseOrder order, String providerTransactionId) {
         if (order.getStatus() == OrderStatus.PAID) {
@@ -102,52 +137,71 @@ public class PaymentService {
         order.setStatus(OrderStatus.PAID);
         order.setProviderTransactionId(providerTransactionId);
         order.setPaidAt(LocalDateTime.now(clock));
-        accessService.enroll(order.getUser(), order.getSubject());
-        notificationService.notify(order.getUser(), NotificationType.PAYMENT_CONFIRMED,
-                order.getSubject().getTitle(), "/course/" + order.getSubject().getId());
-        log.info("Order paid: order={}, user={}, subject={}, amount={}",
-                order.getId(), order.getUser().getId(), order.getSubject().getId(), order.getAmount());
+
+        if (order.getSubject() != null) {
+            accessService.enroll(order.getUser(), order.getSubject());
+            notificationService.notify(order.getUser(), NotificationType.PAYMENT_CONFIRMED,
+                    order.getSubject().getTitle(), "/courses/" + order.getSubject().getId());
+        } else if (order.getNomination() != null) {
+            contestRegistrar.register(order.getUser(), order.getNomination(), order);
+        }
+        log.info("Order paid: order={}, user={}, amount={}", order.getId(), order.getUser().getId(), order.getAmount());
         return order;
     }
 
-    private CourseOrder newOrder(User user, Subject subject) {
-        CourseOrder order = new CourseOrder();
-        order.setUser(user);
-        order.setSubject(subject);
-        order.setAmount(subject.getPrice());
-        order.setStatus(OrderStatus.PENDING);
-        order.setPaymentSystem(PaymentProvider.KASPI);
-        order.setExternalTransactionId(generateInvoiceNumber());
-        order.setCreatedAt(LocalDateTime.now(clock));
-        CourseOrder saved = orderRepository.save(order);
-        log.info("Order created: order={}, user={}, subject={}, amount={}",
-                saved.getId(), user.getId(), subject.getId(), saved.getAmount());
-        return saved;
-    }
-
-    /** Числовой номер счёта — его удобно продиктовать/ввести в Kaspi. */
-    private String generateInvoiceNumber() {
-        for (int attempt = 0; attempt < 5; attempt++) {
-            StringBuilder sb = new StringBuilder(INVOICE_LENGTH);
-            for (int i = 0; i < INVOICE_LENGTH; i++) {
-                sb.append(INVOICE_ALPHABET.charAt(random.nextInt(INVOICE_ALPHABET.length())));
-            }
-            String candidate = sb.toString();
-            if (orderRepository.findByExternalTransactionId(candidate).isEmpty()) {
-                return candidate;
-            }
+    /** Банк отклонил оплату: заказ закрывается, при следующей попытке создастся новый. */
+    @Transactional
+    public void markFailed(CourseOrder order) {
+        if (order.getStatus() != OrderStatus.PENDING) {
+            return;
         }
-        throw new IllegalStateException("Не удалось сгенерировать номер счёта");
+        order.setStatus(OrderStatus.FAILED);
+        notificationService.notify(order.getUser(), NotificationType.PAYMENT_FAILED, titleRu(order), null);
+        log.info("Order failed: order={}", order.getId());
     }
 
-    private CourseOrder getOwnOrder(User user, Long orderId) {
+    public CourseOrder getOwnOrder(User user, Long orderId) {
         return orderRepository.findByIdAndUserId(orderId, user.getId())
                 .orElseThrow(() -> new NotFoundException("Заказ не найден"));
     }
 
-    private OrderDTO toDto(CourseOrder order, Language language) {
-        String title = localizedContent.subjectTitle(order.getSubject(), language);
-        return OrderDTO.from(order, title, properties.getPayment().getKaspi().isStubEnabled());
+    public OrderDTO toDto(CourseOrder order, Language language) {
+        return OrderDTO.from(order, title(order, language),
+                properties.getPayment().getKaspi().isStubEnabled(),
+                properties.getPayment().getHalyk().isConfigured());
+    }
+
+    public String title(CourseOrder order, Language language) {
+        if (order.getSubject() != null) {
+            return localizedContent.subjectTitle(order.getSubject(), language);
+        }
+        ContestNomination nomination = order.getNomination();
+        Contest contest = nomination.getContest();
+        return language == Language.KZ
+                ? contest.getTitleKz() + " — " + nomination.getTitleKz()
+                : contest.getTitleRu() + " — " + nomination.getTitleRu();
+    }
+
+    private String titleRu(CourseOrder order) {
+        return order.getSubject() != null ? order.getSubject().getTitle() : order.getNomination().getTitleRu();
+    }
+
+    private CourseOrder baseOrder(User user, BigDecimal amount) {
+        CourseOrder order = new CourseOrder();
+        order.setUser(user);
+        order.setAmount(amount);
+        order.setStatus(OrderStatus.PENDING);
+        order.setPaymentSystem(properties.getPayment().getHalyk().isConfigured()
+                ? PaymentProvider.HALYK : PaymentProvider.KASPI);
+        order.setExternalTransactionId(invoiceNumbers.next());
+        order.setCreatedAt(LocalDateTime.now(clock));
+        return order;
+    }
+
+    private CourseOrder save(CourseOrder order) {
+        CourseOrder saved = orderRepository.save(order);
+        log.info("Order created: order={}, user={}, amount={}", saved.getId(), saved.getUser().getId(), saved.getAmount());
+        return saved;
     }
 
     /** Нужен колбэку Kaspi: сверка суммы. */

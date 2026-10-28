@@ -36,12 +36,14 @@ public class AppProperties {
     private final Quiz quiz = new Quiz();
     @Valid
     private final Payment payment = new Payment();
+    /** Адрес фронтенда — для ссылок возврата после оплаты. */
+    private String siteUrl = "http://localhost:4200";
 
     @Getter
     @Setter
     public static class Jwt {
         /** Base64-секрет, минимум 32 байта после декодирования. */
-        @NotBlank(message = "Не задан JWT_SECRET")
+        @NotBlank(message = "Не задан app.jwt.secret")
         private String secret;
         @NotNull
         private Duration expiration = Duration.ofHours(24);
@@ -102,6 +104,42 @@ public class AppProperties {
     public static class Payment {
         @Valid
         private final Kaspi kaspi = new Kaspi();
+        @Valid
+        private final Halyk halyk = new Halyk();
+    }
+
+    /** Halyk ePay (homebank.kz). */
+    @Getter
+    @Setter
+    public static class Halyk {
+        private boolean enabled;
+        private boolean testMode;
+        private String clientId;
+        private String clientSecret;
+        private String terminalId;
+        /** Публичный адрес бэкенда для postLink; пусто — только опрос статуса. */
+        private String postLinkBaseUrl;
+
+        public String tokenUrl() {
+            return testMode ? "https://testoauth.homebank.kz/epay2/oauth2/token"
+                    : "https://epay-oauth.homebank.kz/oauth2/token";
+        }
+
+        public String statusUrl() {
+            return testMode ? "https://testepay.homebank.kz/api/check-status/payment/transaction/"
+                    : "https://epay-api.homebank.kz/check-status/payment/transaction/";
+        }
+
+        public String scriptUrl() {
+            return testMode ? "https://test-epay.homebank.kz/payform/payment-api.js"
+                    : "https://epay.homebank.kz/payform/payment-api.js";
+        }
+
+        public boolean isConfigured() {
+            return enabled && clientId != null && !clientId.isBlank()
+                    && clientSecret != null && !clientSecret.isBlank()
+                    && terminalId != null && !terminalId.isBlank();
+        }
     }
 
     @Getter

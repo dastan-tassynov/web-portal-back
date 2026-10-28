@@ -39,7 +39,7 @@ public class JwtService {
     public JwtService(AppProperties properties) {
         byte[] secret = decodeSecret(properties.getJwt().getSecret());
         if (secret.length < MIN_SECRET_BYTES) {
-            throw new IllegalStateException("JWT_SECRET слишком короткий: нужно минимум 32 байта (openssl rand -base64 48)");
+            throw new IllegalStateException("app.jwt.secret слишком короткий: нужно минимум 32 байта (openssl rand -base64 48)");
         }
         this.key = Keys.hmacShaKeyFor(secret);
         this.accessTtl = properties.getJwt().getExpiration();
@@ -50,14 +50,14 @@ public class JwtService {
     static byte[] decodeSecret(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) {
-            throw new IllegalStateException("JWT_SECRET не задан");
+            throw new IllegalStateException("app.jwt.secret не задан");
         }
         try {
             return (value.indexOf('-') >= 0 || value.indexOf('_') >= 0)
                     ? Decoders.BASE64URL.decode(value)
                     : Decoders.BASE64.decode(value);
         } catch (RuntimeException e) {
-            throw new IllegalStateException("JWT_SECRET должен быть строкой в Base64 "
+            throw new IllegalStateException("app.jwt.secret должен быть строкой в Base64 "
                     + "(сгенерируйте: openssl rand -base64 48)", e);
         }
     }

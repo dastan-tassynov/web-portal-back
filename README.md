@@ -4,19 +4,12 @@ Spring Boot 2.7 · Java 11 · PostgreSQL · JWT
 
 ## Запуск
 
-1. Задайте переменные окружения (список — в `.env.example`).
-   Spring Boot сам `.env` не читает: укажите их в Run Configuration IDEA
-   (или плагином EnvFile), в PowerShell (`$env:JWT_SECRET="..."`) или в настройках службы на сервере.
-   Обязательные: `DB_PASSWORD`, `JWT_SECRET` — ключ подписи токенов, минимум 32 байта в Base64
-   (`openssl rand -base64 48` или в PowerShell:
-   `$b=New-Object byte[] 48;[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b);[Convert]::ToBase64String($b)`).
-   Без них приложение не стартует — это сделано специально. Смена `JWT_SECRET` разлогинивает всех.
-2. Локально: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`
-   (профиль `dev` включает подробные логи и тестовую оплату).
-3. Тесты: `./mvnw test` (юнит-тесты, БД не нужна).
+1. Все настройки — в `src/main/resources/application.properties` (БД, ключ JWT, Өрлеу, Halyk). Репозиторий держите приватным.
+2. Создайте в PostgreSQL базу `qportal_db` (таблицы создаст Hibernate).
+3. Запуск: `WebPortalApplication` в IDEA или `mvn spring-boot:run`. Профиль `dev` включает тестовую оплату.
+4. Тесты: `mvn test` (юнит-тесты, БД не нужна).
 
-После первого деплоя этой версии выполните один раз `db/2026-10-normalize-languages.sql`
-(приводит коды языков к RU/KZ). Новые таблицы и колонки создаст Hibernate (`ddl-auto=update`).
+После деплоя один раз выполните скрипты из папки `db/` (по порядку дат).
 
 ## Структура
 
@@ -38,6 +31,14 @@ model/       JPA-сущности
 и у студента, зачисленного на курс (запись прогресса создаётся после оплаты).
 Если доступа нет, API отвечает **402 Payment Required**.
 
+## Оплата картой (Halyk ePay — как в Telegram-боте)
+
+- `POST /api/student/orders {subjectId}` — заказ на курс; `POST /api/student/contests/nominations/{id}/order` — участие в конкурсе.
+- `POST /api/student/orders/{id}/halyk` — токен на счёт и параметры; фронтенд подключает `payment-api.js` банка и вызывает `halyk.pay(...)`.
+- Банк возвращает на `{app.site-url}/payment/result?order=…`; фронтенд вызывает `POST /api/student/orders/{id}/check`.
+- Статус подтверждается только запросом в банк (check-status). Пока заказ «в оплате», сервер опрашивает банк каждые 30 секунд в течение часа.
+- `POST /api/payment/halyk/notify` — postLink (если задан `app.payment.halyk.post-link-base-url`): лишь ускоряет проверку.
+
 ## Оплата (Kaspi, заглушка)
 
 - `POST /api/student/orders {subjectId}` — заказ; сумма берётся из цены курса на сервере.
@@ -58,6 +59,16 @@ model/       JPA-сущности
 Ссылка на видео приходит в ответе `/lessons` с короткоживущим токеном,
 выданным на конкретный урок (основной JWT в URL больше не передаётся).
 Поддерживается перемотка (HTTP Range).
+
+## Перенесено из Telegram-бота
+
+- **Конкурсы** (`/api/public/contests`, админка `/api/admin/contests`): номинации, оплата участия, номер участника 001, 002…
+  При первом запуске создаётся фестиваль из бота (15 номинаций, 10 000 тг) — выключенным: обновите даты и включите.
+- **Анкета слушателя** (`/api/student/survey`): обязательна перед обучением; выгрузка — `/api/admin/reports/survey`.
+- **Смена ФИО после выдачи сертификата** — через заявку, которую подтверждает администратор (`/api/admin/name-changes`).
+- **Поддержка слушателей** (`/api/admin/students`): поиск по ИИН/e-mail/телефону, правка ФИО и ИИН, выдать/забрать курс.
+- **Рассылка** (`/api/admin/announcements`) — объявление в «Уведомления» всем пользователям.
+- **Скрыть курс из каталога** (`PUT /api/admin/courses/subjects/{id}/hidden`) — как «выключить курс» в боте.
 
 ## Роли
 

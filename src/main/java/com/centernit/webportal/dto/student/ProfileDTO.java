@@ -20,6 +20,10 @@ public class ProfileDTO {
     private final String position;
     private final String workplace;
     private final List<EducationDocumentDTO> documents;
+    /** ФИО меняется только через заявку (уже выданы сертификаты). */
+    private final boolean nameChangeNeedsApproval;
+    /** ФИО из заявки, ожидающей решения администратора. */
+    private final String pendingFullName;
     /** Процент заполнения анкеты (0–100). */
     private final int completeness;
 }

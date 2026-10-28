@@ -2,8 +2,10 @@ package com.centernit.webportal.controller;
 
 import com.centernit.webportal.common.Language;
 import com.centernit.webportal.dto.payment.CreateOrderRequest;
+import com.centernit.webportal.dto.payment.HalykPaymentDTO;
 import com.centernit.webportal.dto.payment.OrderDTO;
 import com.centernit.webportal.security.CurrentUserService;
+import com.centernit.webportal.service.HalykPaymentService;
 import com.centernit.webportal.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +25,7 @@ import java.util.List;
 public class StudentOrderController {
 
     private final PaymentService paymentService;
+    private final HalykPaymentService halykPaymentService;
     private final CurrentUserService currentUser;
 
     @PostMapping
@@ -38,6 +41,18 @@ public class StudentOrderController {
     @GetMapping("/{orderId}")
     public OrderDTO get(@PathVariable Long orderId, Language lang) {
         return paymentService.getOrder(currentUser.getCurrentUser(), orderId, lang);
+    }
+
+    /** Оплата картой Halyk: параметры для payment-api.js. */
+    @PostMapping("/{orderId}/halyk")
+    public HalykPaymentDTO halyk(@PathVariable Long orderId, Language lang) {
+        return halykPaymentService.start(currentUser.getCurrentUser(), orderId, lang);
+    }
+
+    /** Проверить статус оплаты в банке (страница возврата, кнопка «Проверить»). */
+    @PostMapping("/{orderId}/check")
+    public OrderDTO check(@PathVariable Long orderId, Language lang) {
+        return halykPaymentService.check(currentUser.getCurrentUser(), orderId, lang);
     }
 
     /** Тестовая оплата (только при app.payment.kaspi.stub-enabled=true). */

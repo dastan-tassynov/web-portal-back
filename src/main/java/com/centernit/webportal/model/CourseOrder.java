@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Заказ на покупку курса. Сумма фиксируется на сервере из цены курса в момент создания заказа.
+ * Заказ: покупка курса или участие в конкурсе (номинации). Ровно одно из полей subject / nomination заполнено.
+ * Сумма фиксируется на сервере в момент создания заказа.
  */
 @Entity
 @Table(name = "portal_orders")
@@ -24,8 +25,12 @@ public class CourseOrder {
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "subject_id", nullable = false)
+    @JoinColumn(name = "subject_id")
     private Subject subject;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "nomination_id")
+    private ContestNomination nomination;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
@@ -49,5 +54,8 @@ public class CourseOrder {
     private String providerTransactionId;
 
     private LocalDateTime createdAt;
+
+    /** Когда пользователь последний раз ушёл на страницу оплаты Halyk (для опроса статуса). */
+    private LocalDateTime paymentStartedAt;
     private LocalDateTime paidAt;
 }

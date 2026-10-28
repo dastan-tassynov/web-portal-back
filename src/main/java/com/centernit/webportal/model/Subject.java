@@ -51,6 +51,13 @@ public class Subject {
     @Column(precision = 12, scale = 2)
     private BigDecimal price;
 
+    /** Скрыт из каталога (как «выключенный» курс в боте). null — виден. Купившие сохраняют доступ. */
+    private Boolean hidden;
+
+    public boolean isHiddenFromCatalog() {
+        return Boolean.TRUE.equals(hidden);
+    }
+
     public boolean isFree() {
         return price == null || price.signum() <= 0;
     }

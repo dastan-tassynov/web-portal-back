@@ -73,7 +73,9 @@ public class CourseCatalogService {
 
     /** Публичный каталог: все курсы с ценами, на запрошенном языке. */
     public List<PublicCourseDTO> getPublicCatalog(Language language) {
-        List<Subject> subjects = subjectRepository.findAllByOrderByProgramCodeAscIdAsc();
+        List<Subject> subjects = subjectRepository.findAllByOrderByProgramCodeAscIdAsc().stream()
+                .filter(subject -> !subject.isHiddenFromCatalog())
+                .collect(Collectors.toList());
         Map<Long, SubjectTranslation> translations = localizedContent.subjectTranslations(
                 subjects.stream().map(Subject::getId).collect(Collectors.toList()), language);
         return subjects.stream()

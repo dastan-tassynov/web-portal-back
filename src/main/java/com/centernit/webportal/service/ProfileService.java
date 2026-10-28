@@ -6,9 +6,14 @@ import com.centernit.webportal.dto.student.ProfileDTO;
 import com.centernit.webportal.dto.student.UpdateProfileRequest;
 import com.centernit.webportal.exception.BadRequestException;
 import com.centernit.webportal.exception.NotFoundException;
+import com.centernit.webportal.model.ApplicationStatus;
 import com.centernit.webportal.model.EducationDocument;
+import com.centernit.webportal.model.NameChangeRequest;
+import com.centernit.webportal.model.ProfileNames;
 import com.centernit.webportal.model.User;
+import com.centernit.webportal.repository.CertificateRepository;
 import com.centernit.webportal.repository.EducationDocumentRepository;
+import com.centernit.webportal.repository.NameChangeRequestRepository;
 import com.centernit.webportal.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +31,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /** Анкета пользователя и документы об образовании. */
 @Slf4j
@@ -38,6 +42,8 @@ public class ProfileService {
 
     private final UserRepository userRepository;
     private final EducationDocumentRepository documentRepository;
+    private final CertificateRepository certificateRepository;
+    private final NameChangeRequestRepository nameChangeRepository;
     private final FileStorageService fileStorage;
     private final AppProperties properties;
     private final Clock clock;
@@ -59,19 +65,30 @@ public class ProfileService {
                 .workplace(user.getWorkplace())
                 .documents(documents.stream().map(EducationDocumentDTO::from).collect(Collectors.toList()))
                 .completeness(completeness(user, nameParts, documents.size()))
+                .nameChangeNeedsApproval(certificateRepository.existsByUserId(user.getId()))
+                .pendingFullName(nameChangeRepository
+                        .findFirstByUserIdAndStatusOrderByCreatedAtDesc(user.getId(), ApplicationStatus.NEW)
+                        .map(NameChangeRequest::getNewFullName).orElse(null))
                 .build();
     }
 
     @Transactional
     public ProfileDTO update(User detached, UpdateProfileRequest request) {
         User user = reload(detached);
-        user.setLastName(request.getLastName().trim());
-        user.setFirstName(request.getFirstName().trim());
-        user.setMiddleName(trimToNull(request.getMiddleName()));
-        // ФИО одной строкой нужно для сертификатов и реестра Өрлеу (порядок: Фамилия Имя Отчество)
-        user.setFullName(Stream.of(user.getLastName(), user.getFirstName(), user.getMiddleName())
-                .filter(StringUtils::hasText)
-                .collect(Collectors.joining(" ")));
+        String lastName = request.getLastName().trim();
+        String firstName = request.getFirstName().trim();
+        String middleName = trimToNull(request.getMiddleName());
+        String newFullName = ProfileNames.join(lastName, firstName, middleName);
+
+        if (!newFullName.equals(user.getFullName()) && certificateRepository.existsByUserId(user.getId())) {
+            // ФИО уже стоит в сертификатах — меняем только после проверки администратором
+            requestNameChange(user, lastName, firstName, middleName);
+        } else {
+            user.setLastName(lastName);
+            user.setFirstName(firstName);
+            user.setMiddleName(middleName);
+            user.setFullName(newFullName);
+        }
         user.setPhoneNumber(trimToNull(request.getPhoneNumber()));
         user.setRegion(trimToNull(request.getRegion()));
         user.setPosition(trimToNull(request.getPosition()));
@@ -159,6 +176,21 @@ public class ProfileService {
                 parts.length > 1 ? parts[1] : null,
                 parts.length > 2 ? parts[2] : null
         };
+    }
+
+    private void requestNameChange(User user, String lastName, String firstName, String middleName) {
+        NameChangeRequest request = nameChangeRepository
+                .findFirstByUserIdAndStatusOrderByCreatedAtDesc(user.getId(), ApplicationStatus.NEW)
+                .orElseGet(NameChangeRequest::new);
+        request.setUser(user);
+        request.setOldFullName(user.getFullName());
+        request.setLastName(lastName);
+        request.setFirstName(firstName);
+        request.setMiddleName(middleName);
+        request.setStatus(ApplicationStatus.NEW);
+        request.setCreatedAt(LocalDateTime.now(clock));
+        nameChangeRepository.save(request);
+        log.info("Name change requested: user={}", user.getId());
     }
 
     private User reload(User user) {

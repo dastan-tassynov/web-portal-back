@@ -74,6 +74,7 @@ public class StudentDashboardService {
                 .courses(courses)
                 .profileCompleteness(ProfileService.completeness(user, nameParts, documentRepository.countByUserId(user.getId())))
                 .regionMissing(!StringUtils.hasText(user.getRegion()))
+                .surveyCompleted(user.getSurveyCompletedAt() != null)
                 .build();
     }
 

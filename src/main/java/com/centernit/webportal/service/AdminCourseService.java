@@ -97,6 +97,14 @@ public class AdminCourseService {
         log.info("Subject price changed: id={}, price={}", subjectId, subject.getPrice());
     }
 
+    /** Показать/скрыть курс в каталоге. Уже купившие доступ не теряют. */
+    @Transactional
+    public void setHidden(Long subjectId, boolean hidden) {
+        Subject subject = getSubject(subjectId);
+        subject.setHidden(hidden);
+        log.info("Subject visibility changed: id={}, hidden={}", subjectId, hidden);
+    }
+
     @Transactional
     public void addSubjectTranslation(Long subjectId, TranslationRequest request) {
         Subject subject = getSubject(subjectId);
@@ -236,6 +244,7 @@ public class AdminCourseService {
                 .price(subject.getPrice())
                 .hasRu(languages.contains(Language.RU.code()))
                 .hasKz(languages.contains(Language.KZ.code()))
+                .hidden(subject.isHiddenFromCatalog())
                 .build();
     }
 

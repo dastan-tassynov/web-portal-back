@@ -65,6 +65,10 @@ public class CourseDetailsService {
     public CourseDetailDTO courseDetail(Long subjectId, Language language, Optional<User> viewer) {
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new NotFoundException("Курс не найден"));
+        if (subject.isHiddenFromCatalog()
+                && viewer.map(user -> !user.isStaff() && !accessService.hasAccess(user, subject)).orElse(true)) {
+            throw new NotFoundException("Курс не найден");
+        }
         SubjectTranslation translation = localizedContent.subjectTranslations(List.of(subjectId), language).get(subjectId);
         int lessonCount = (int) lessonRepository.countBySubjectId(subjectId);
 

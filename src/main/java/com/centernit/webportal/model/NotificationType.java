@@ -5,5 +5,12 @@ public enum NotificationType {
     PAYMENT_CONFIRMED,
     CERTIFICATE_ISSUED,
     APPLICATION_APPROVED,
-    APPLICATION_REJECTED
+    APPLICATION_REJECTED,
+    /** Оплачено участие в конкурсе; param — «номинация, №001». */
+    CONTEST_REGISTERED,
+    PAYMENT_FAILED,
+    NAME_CHANGE_APPROVED,
+    NAME_CHANGE_REJECTED,
+    /** Объявление от администрации (рассылка); param — текст. */
+    ANNOUNCEMENT
 }

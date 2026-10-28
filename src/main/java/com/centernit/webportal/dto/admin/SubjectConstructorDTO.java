@@ -17,4 +17,6 @@ public class SubjectConstructorDTO {
     private final BigDecimal price;
     private final boolean hasRu;
     private final boolean hasKz;
+    /** Скрыт из каталога. */
+    private final boolean hidden;
 }

@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import javax.persistence.*;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -44,6 +45,9 @@ public class User {
     /** Место работы. */
     @Column(length = 300)
     private String workplace;
+
+    /** Когда пройдена анкета слушателя (обязательна перед обучением). */
+    private LocalDateTime surveyCompletedAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))

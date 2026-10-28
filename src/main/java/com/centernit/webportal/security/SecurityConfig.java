@@ -68,6 +68,8 @@ public class SecurityConfig {
 
                         // Колбэк платёжной системы: защищён IP-фильтром и Basic-auth в контроллере
                         .antMatchers("/api/payment/kaspi/callback").permitAll()
+                        // postLink Halyk: только запускает проверку статуса в банке
+                        .antMatchers(HttpMethod.POST, "/api/payment/halyk/notify").permitAll()
 
                         .antMatchers("/api/superadmin/**").hasRole(SUPERADMIN)
                         .antMatchers("/api/admin/**").hasAnyRole(ADMIN, SUPERADMIN)
