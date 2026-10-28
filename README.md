@@ -4,9 +4,13 @@ Spring Boot 2.7 · Java 11 · PostgreSQL · JWT
 
 ## Запуск
 
-1. Скопируйте `.env.example` → `.env` и заполните (файл в `.gitignore`).
-   Обязательные переменные: `DB_PASSWORD`, `JWT_SECRET` (`openssl rand -base64 48`).
-   Без них приложение не стартует — это сделано специально.
+1. Задайте переменные окружения (список — в `.env.example`).
+   Spring Boot сам `.env` не читает: укажите их в Run Configuration IDEA
+   (или плагином EnvFile), в PowerShell (`$env:JWT_SECRET="..."`) или в настройках службы на сервере.
+   Обязательные: `DB_PASSWORD`, `JWT_SECRET` — ключ подписи токенов, минимум 32 байта в Base64
+   (`openssl rand -base64 48` или в PowerShell:
+   `$b=New-Object byte[] 48;[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b);[Convert]::ToBase64String($b)`).
+   Без них приложение не стартует — это сделано специально. Смена `JWT_SECRET` разлогинивает всех.
 2. Локально: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`
    (профиль `dev` включает подробные логи и тестовую оплату).
 3. Тесты: `./mvnw test` (юнит-тесты, БД не нужна).
