@@ -33,5 +33,7 @@ public class Notification {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    /** Имя колонки задано явно: на него ссылается индекс в @Table. */
+    @Column(name = "read_at")
     private LocalDateTime readAt;
 }
