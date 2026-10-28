@@ -1,5 +1,6 @@
 package com.centernit.webportal.controller;
 
+import com.centernit.webportal.dto.common.MessageResponse;
 import com.centernit.webportal.dto.orleu.OrleuCertificateDTO;
 import com.centernit.webportal.dto.orleu.OrleuOverviewDTO;
 import com.centernit.webportal.dto.orleu.OrleuProgramDTO;
@@ -39,5 +40,10 @@ public class AdminOrleuController {
     @GetMapping("/programs")
     public List<OrleuProgramDTO> programs() {
         return orleuAdminService.programs();
+    }
+
+    @PostMapping("/programs/sync")
+    public MessageResponse syncPrograms() {
+        return MessageResponse.of("Программ из Өрлеу: " + orleuAdminService.syncPrograms());
     }
 }

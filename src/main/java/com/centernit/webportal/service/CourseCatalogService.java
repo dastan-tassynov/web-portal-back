@@ -8,6 +8,7 @@ import com.centernit.webportal.dto.course.SubjectGroupDTO;
 import com.centernit.webportal.dto.course.SubjectShortDTO;
 import com.centernit.webportal.model.Lesson;
 import com.centernit.webportal.model.LessonTranslation;
+import com.centernit.webportal.model.OrleuProgram;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.SubjectTranslation;
 import com.centernit.webportal.model.User;
@@ -48,6 +49,7 @@ public class CourseCatalogService {
     private final LocalizedContentService localizedContent;
     private final CourseAccessService accessService;
     private final JwtService jwtService;
+    private final OrleuProgramService orleuPrograms;
 
     /** Курсы, сгруппированные по программам. purchasedOnly — только курсы, на которые студент зачислен. */
     public List<SubjectGroupDTO> getDashboardGroups(User user, boolean purchasedOnly, Language language) {
@@ -78,9 +80,11 @@ public class CourseCatalogService {
                 .collect(Collectors.toList());
         Map<Long, SubjectTranslation> translations = localizedContent.subjectTranslations(
                 subjects.stream().map(Subject::getId).collect(Collectors.toList()), language);
+        Map<String, OrleuProgram> programs = orleuPrograms.byCode();
         return subjects.stream()
                 .map(subject -> {
                     SubjectTranslation t = translations.get(subject.getId());
+                    OrleuProgramService.Group group = OrleuProgramService.groupOf(subject, programs, language);
                     return PublicCourseDTO.builder()
                             .id(subject.getId())
                             .title(localizedContent.subjectTitle(subject, t))
@@ -89,6 +93,8 @@ public class CourseCatalogService {
                             .directionId(subject.getDirection() != null ? subject.getDirection().getId() : null)
                             .directionTitle(subject.getDirection() != null
                                     ? CourseDetailsService.title(subject.getDirection(), language) : null)
+                            .groupKey(group.getKey())
+                            .groupTitle(group.getTitle())
                             .hours(subject.getHours())
                             .price(subject.getPrice())
                             .free(subject.isFree())

@@ -49,6 +49,7 @@ public class CourseDetailsService {
     private final UserCourseProgressRepository progressRepository;
     private final LocalizedContentService localizedContent;
     private final CourseAccessService accessService;
+    private final OrleuProgramService orleuPrograms;
     private final FileStorageService fileStorage;
     private final AppProperties properties;
 
@@ -72,6 +73,7 @@ public class CourseDetailsService {
         }
         SubjectTranslation translation = localizedContent.subjectTranslations(List.of(subjectId), language).get(subjectId);
         int lessonCount = (int) lessonRepository.countBySubjectId(subjectId);
+        OrleuProgramService.Group group = OrleuProgramService.groupOf(subject, orleuPrograms.byCode(), language);
 
         String objectives = translation != null && StringUtils.hasText(translation.getObjectives())
                 ? translation.getObjectives() : subject.getObjectives();
@@ -84,6 +86,8 @@ public class CourseDetailsService {
                 .programCode(subject.getProgramCode())
                 .directionId(subject.getDirection() != null ? subject.getDirection().getId() : null)
                 .directionTitle(subject.getDirection() != null ? title(subject.getDirection(), language) : null)
+                .groupKey(group.getKey())
+                .groupTitle(group.getTitle())
                 .hours(subject.getHours())
                 .price(subject.getPrice())
                 .free(subject.isFree())

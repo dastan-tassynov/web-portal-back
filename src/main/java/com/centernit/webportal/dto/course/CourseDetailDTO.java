@@ -19,6 +19,10 @@ public class CourseDetailDTO {
     private final String programCode;
     private final Long directionId;
     private final String directionTitle;
+    /** Группа каталога: предмет из Өрлеу (S…) или OTHER — код курса не найден в справочнике Өрлеу. */
+    private final String groupKey;
+    /** Название группы (предмет) на языке посетителя; для OTHER — null. */
+    private final String groupTitle;
     private final Integer hours;
     private final BigDecimal price;
     @JsonProperty("free")

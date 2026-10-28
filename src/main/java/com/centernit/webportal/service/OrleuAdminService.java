@@ -7,9 +7,9 @@ import com.centernit.webportal.dto.orleu.OrleuProgramDTO;
 import com.centernit.webportal.exception.ApiException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.Certificate;
+import com.centernit.webportal.model.OrleuProgram;
 import com.centernit.webportal.model.OrleuSyncStatus;
 import com.centernit.webportal.repository.CertificateRepository;
-import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,6 +28,7 @@ public class OrleuAdminService {
     private final CertificateRepository certificateRepository;
     private final OrleuSyncService syncService;
     private final OrleuClient orleuClient;
+    private final OrleuProgramService programService;
     private final AppProperties properties;
 
     @Transactional(readOnly = true)
@@ -63,16 +64,21 @@ public class OrleuAdminService {
                 .collect(Collectors.toList()));
     }
 
-    /** Программы организации из /op — чтобы выбрать код курса без опечаток. */
+    /** Программы организации (копия /op, обновляется раз в сутки) — чтобы выбрать код курса без опечаток. */
     public List<OrleuProgramDTO> programs() {
-        return call(() -> orleuClient.programs().stream()
-                .map(OrleuAdminService::toProgram)
-                .collect(Collectors.toList()));
+        List<OrleuProgram> programs = programService.all();
+        if (programs.isEmpty() && properties.getOrleu().isEnabled()) {
+            call(programService::sync);
+            programs = programService.all();
+        }
+        return programs.stream()
+                .map(p -> new OrleuProgramDTO(p.getCode(), p.getName(), p.getSubjectRu(), p.isEnabled()))
+                .collect(Collectors.toList());
     }
 
-    private static OrleuProgramDTO toProgram(JsonNode n) {
-        return new OrleuProgramDTO(n.path("programmUniqueCode").asText(), n.path("programmName").asText(),
-                n.path("subjectName").asText(), n.path("programmEnabled").asBoolean(true));
+    /** «Обновить из Өрлеу» — не дожидаясь ночной синхронизации. */
+    public int syncPrograms() {
+        return call(programService::sync);
     }
 
     private static OrleuCertificateDTO toDto(Certificate c) {

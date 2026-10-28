@@ -61,10 +61,11 @@ public class PublicController {
         return MessageResponse.of("Заявка отправлена. Мы свяжемся с вами.");
     }
 
+    /** Без кэша в браузере: администратор добавил/скрыл курс — каталог сразу актуален (и язык не путается). */
     @GetMapping("/courses")
     public ResponseEntity<List<PublicCourseDTO>> courses(Language lang) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePublic())
+                .cacheControl(CacheControl.noCache())
                 .body(catalogService.getPublicCatalog(lang));
     }
 
