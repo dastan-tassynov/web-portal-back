@@ -14,5 +14,8 @@ public class QuizResultResponse {
     private final int correctCount;
     private final int totalQuestions;
     private final int attemptsCount;
+    /** Сколько попыток осталось; 0 при несданном курсе — тест заблокирован. */
+    private final int attemptsLeft;
+    private final int maxAttempts;
     private final int passingScorePercent;
 }

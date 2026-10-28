@@ -94,6 +94,9 @@ public class AppProperties {
     public static class Quiz {
         @Min(1)
         private int questionsPerAttempt = 10;
+        /** Сколько раз можно сдавать тест; дальше доступ открывает администратор (ещё столько же попыток). */
+        @Min(1)
+        private int maxAttempts = 3;
         @Min(1)
         @Max(100)
         private int passingScorePercent = 70;

@@ -23,6 +23,8 @@ import com.centernit.webportal.repository.QuizAttemptRepository;
 import com.centernit.webportal.repository.QuizQuestionRepository;
 import com.centernit.webportal.repository.QuizQuestionTranslationRepository;
 import com.centernit.webportal.repository.UserCourseProgressRepository;
+import com.centernit.webportal.exception.QuizLockedException;
+import com.centernit.webportal.model.NotificationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -62,6 +64,7 @@ public class QuizService {
     private final CourseAccessService accessService;
     private final CertificateService certificateService;
     private final ActivityService activityService;
+    private final NotificationService notificationService;
     private final AppProperties properties;
     private final Clock clock;
 
@@ -70,6 +73,7 @@ public class QuizService {
         Subject subject = accessService.getSubject(subjectId);
         accessService.requireAccess(user, subject);
         ensureNotCompleted(user, subjectId);
+        ensureAttemptsLeft(user, subjectId);
 
         List<Long> questionIds = questionRepository.findRandomIdsBySubject(
                         subjectId, properties.getQuiz().getQuestionsPerAttempt())
@@ -105,6 +109,7 @@ public class QuizService {
             throw new ConflictException("Эта попытка уже отправлена. Начните тест заново.");
         }
         ensureNotCompleted(user, subjectId);
+        ensureAttemptsLeft(user, subjectId);
 
         List<QuizQuestion> questions = loadInOrder(attempt.getQuestionIds());
         int correct = countCorrect(questions, request.getAnswers());
@@ -121,9 +126,13 @@ public class QuizService {
         progress.setAttemptsCount((progress.getAttemptsCount() == null ? 0 : progress.getAttemptsCount()) + 1);
         progress.setLastScore(score);
         progress.setLastAttemptDate(now);
+        int maxAttempts = properties.getQuiz().getMaxAttempts();
         if (passed) {
             progress.setCompleted(true);
             certificateService.ensureIssued(user, attempt.getSubject(), language);
+        } else if (progress.isQuizLocked(maxAttempts)) {
+            notificationService.notify(user, NotificationType.QUIZ_LOCKED, attempt.getSubject().getTitle(), "/profile/courses");
+            log.info("Quiz locked: user={}, subject={}, attempts={}", user.getId(), subjectId, progress.getAttemptsCount());
         }
         activityService.recordToday(user);
         log.info("Quiz submitted: user={}, subject={}, score={}%, passed={}", user.getId(), subjectId, score, passed);
@@ -135,6 +144,8 @@ public class QuizService {
                 .correctCount(correct)
                 .totalQuestions(total)
                 .attemptsCount(progress.getAttemptsCount())
+                .attemptsLeft(progress.attemptsLeft(maxAttempts))
+                .maxAttempts(maxAttempts)
                 .passingScorePercent(passingScore)
                 .build();
     }
@@ -170,6 +181,16 @@ public class QuizService {
                 .filter(UserCourseProgress::isCompleted)
                 .ifPresent(p -> {
                     throw new ConflictException("Курс уже успешно сдан. Повторное прохождение не требуется.");
+                });
+    }
+
+    /** После max-attempts неудачных попыток тест закрыт, пока администратор не откроет новые. */
+    private void ensureAttemptsLeft(User user, Long subjectId) {
+        int max = properties.getQuiz().getMaxAttempts();
+        progressRepository.findByUserIdAndSubjectId(user.getId(), subjectId)
+                .filter(p -> p.isQuizLocked(max))
+                .ifPresent(p -> {
+                    throw new QuizLockedException();
                 });
     }
 

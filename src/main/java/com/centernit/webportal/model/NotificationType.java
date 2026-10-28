@@ -11,6 +11,10 @@ public enum NotificationType {
     PAYMENT_FAILED,
     NAME_CHANGE_APPROVED,
     NAME_CHANGE_REJECTED,
+    /** Попытки теста закончились; param — название курса. */
+    QUIZ_LOCKED,
+    /** Администратор открыл новые попытки; param — название курса. */
+    QUIZ_UNLOCKED,
     /** Объявление от администрации (рассылка); param — текст. */
     ANNOUNCEMENT
 }

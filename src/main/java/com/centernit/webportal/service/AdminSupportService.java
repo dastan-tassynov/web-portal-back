@@ -1,6 +1,8 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.support.NameChangeDTO;
+import com.centernit.webportal.dto.support.QuizLockedDTO;
 import com.centernit.webportal.dto.support.StudentAdminDTO;
 import com.centernit.webportal.dto.support.UpdateStudentRequest;
 import com.centernit.webportal.exception.BadRequestException;
@@ -51,6 +53,7 @@ public class AdminSupportService {
     private final NotificationRepository notificationRepository;
     private final NotificationService notificationService;
     private final CourseAccessService accessService;
+    private final AppProperties properties;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -107,6 +110,42 @@ public class AdminSupportService {
         progressRepository.delete(progress);
         log.info("Course revoked: user={}, subject={} by admin={}", userId, subjectId, actor.getId());
         return toDto(user);
+    }
+
+    // ------------------------------------------------------------------ попытки теста
+
+    @Transactional(readOnly = true)
+    public List<QuizLockedDTO> quizLocked() {
+        return progressRepository.findQuizLocked(properties.getQuiz().getMaxAttempts()).stream()
+                .map(p -> QuizLockedDTO.builder()
+                        .userId(p.getUser().getId())
+                        .fullName(p.getUser().getDisplayName())
+                        .email(p.getUser().getUsername())
+                        .phone(p.getUser().getPhoneNumber())
+                        .subjectId(p.getSubject().getId())
+                        .subjectTitle(p.getSubject().getTitle())
+                        .attemptsUsed(p.getAttemptsCount() == null ? 0 : p.getAttemptsCount())
+                        .lastScore(p.getLastScore())
+                        .lastAttemptDate(p.getLastAttemptDate())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    /** Открыть тест заново: ещё max-attempts попыток сверх уже использованных. */
+    @Transactional
+    public StudentAdminDTO unlockQuiz(User actor, Long userId, Long subjectId) {
+        UserCourseProgress progress = progressRepository.findByUserIdAndSubjectId(userId, subjectId)
+                .orElseThrow(() -> new NotFoundException("Курс не выдан"));
+        if (progress.isCompleted()) {
+            throw new ConflictException("Курс уже сдан");
+        }
+        int used = progress.getAttemptsCount() == null ? 0 : progress.getAttemptsCount();
+        progress.setAttemptsAllowed(used + properties.getQuiz().getMaxAttempts());
+        notificationService.notify(progress.getUser(), NotificationType.QUIZ_UNLOCKED,
+                progress.getSubject().getTitle(), "/quiz/" + subjectId);
+        log.info("Quiz unlocked: user={}, subject={}, allowed={} by admin={}",
+                userId, subjectId, progress.getAttemptsAllowed(), actor.getId());
+        return toDto(progress.getUser());
     }
 
     // ------------------------------------------------------------------ смена ФИО
@@ -180,7 +219,10 @@ public class AdminSupportService {
 
     private StudentAdminDTO toDto(User user) {
         List<StudentAdminDTO.Course> courses = progressRepository.findByUserId(user.getId()).stream()
-                .map(p -> new StudentAdminDTO.Course(p.getSubject().getId(), p.getSubject().getTitle(), p.isCompleted()))
+                .map(p -> new StudentAdminDTO.Course(p.getSubject().getId(), p.getSubject().getTitle(), p.isCompleted(),
+                        p.getAttemptsCount() == null ? 0 : p.getAttemptsCount(),
+                        p.attemptsLeft(properties.getQuiz().getMaxAttempts()),
+                        p.isQuizLocked(properties.getQuiz().getMaxAttempts())))
                 .collect(Collectors.toList());
         return StudentAdminDTO.builder()
                 .id(user.getId())

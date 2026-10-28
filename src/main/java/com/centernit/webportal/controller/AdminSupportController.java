@@ -4,6 +4,7 @@ import com.centernit.webportal.dto.common.MessageResponse;
 import com.centernit.webportal.dto.support.AnnouncementRequest;
 import com.centernit.webportal.dto.support.DecisionRequest;
 import com.centernit.webportal.dto.support.NameChangeDTO;
+import com.centernit.webportal.dto.support.QuizLockedDTO;
 import com.centernit.webportal.dto.support.StudentAdminDTO;
 import com.centernit.webportal.dto.support.UpdateStudentRequest;
 import com.centernit.webportal.security.CurrentUserService;
@@ -54,6 +55,16 @@ public class AdminSupportController {
     @DeleteMapping("/students/{userId}/courses/{subjectId}")
     public StudentAdminDTO revoke(@PathVariable Long userId, @PathVariable Long subjectId) {
         return supportService.revokeCourse(currentUser.getCurrentUser(), userId, subjectId);
+    }
+
+    @GetMapping("/students/quiz-locked")
+    public List<QuizLockedDTO> quizLocked() {
+        return supportService.quizLocked();
+    }
+
+    @PostMapping("/students/{userId}/courses/{subjectId}/unlock-quiz")
+    public StudentAdminDTO unlockQuiz(@PathVariable Long userId, @PathVariable Long subjectId) {
+        return supportService.unlockQuiz(currentUser.getCurrentUser(), userId, subjectId);
     }
 
     @GetMapping("/name-changes")

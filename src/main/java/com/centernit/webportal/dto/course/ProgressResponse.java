@@ -14,4 +14,7 @@ public class ProgressResponse {
 
     private final int lastScore;
     private final int attemptsCount;
+    private final int attemptsLeft;
+    /** Попытки кончились — тест откроет администратор. */
+    private final boolean quizLocked;
 }

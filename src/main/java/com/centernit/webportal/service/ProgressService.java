@@ -1,5 +1,6 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.course.LessonCompleteResponse;
 import com.centernit.webportal.dto.course.ProgressResponse;
 import com.centernit.webportal.exception.NotFoundException;
@@ -26,16 +27,18 @@ public class ProgressService {
     private final LessonRepository lessonRepository;
     private final CourseAccessService accessService;
     private final ActivityService activityService;
+    private final AppProperties properties;
 
     @Transactional(readOnly = true)
     public ProgressResponse getProgress(User user, Long subjectId) {
         return progressRepository.findByUserIdAndSubjectId(user.getId(), subjectId)
-                .map(ProgressService::toResponse)
+                .map(this::toResponse)
                 .orElseGet(() -> ProgressResponse.builder()
                         .currentStepOrder(1)
                         .completed(false)
                         .lastScore(0)
                         .attemptsCount(0)
+                        .attemptsLeft(properties.getQuiz().getMaxAttempts())
                         .build());
     }
 
@@ -74,12 +77,15 @@ public class ProgressService {
         return new LessonCompleteResponse(progress.getCurrentStepOrder(), finished);
     }
 
-    private static ProgressResponse toResponse(UserCourseProgress progress) {
+    private ProgressResponse toResponse(UserCourseProgress progress) {
+        int max = properties.getQuiz().getMaxAttempts();
         return ProgressResponse.builder()
                 .currentStepOrder(progress.getCurrentStepOrder() == null ? 1 : progress.getCurrentStepOrder())
                 .completed(progress.isCompleted())
                 .lastScore(progress.getLastScore() == null ? 0 : progress.getLastScore())
                 .attemptsCount(progress.getAttemptsCount() == null ? 0 : progress.getAttemptsCount())
+                .attemptsLeft(progress.attemptsLeft(max))
+                .quizLocked(progress.isQuizLocked(max))
                 .build();
     }
 }

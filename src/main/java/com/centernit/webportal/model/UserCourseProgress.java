@@ -34,6 +34,24 @@ public class UserCourseProgress {
 
     private LocalDateTime lastAttemptDate;
 
+    /**
+     * Сколько всего попыток теста разрешено. null — по умолчанию (app.quiz.max-attempts).
+     * Администратор при разблокировке добавляет ещё столько же попыток.
+     */
+    private Integer attemptsAllowed;
+
+    /** Сколько попыток осталось (для уже сдавших — не важно). */
+    public int attemptsLeft(int defaultMax) {
+        int allowed = attemptsAllowed != null ? attemptsAllowed : defaultMax;
+        int used = attemptsCount == null ? 0 : attemptsCount;
+        return Math.max(0, allowed - used);
+    }
+
+    /** Тест заблокирован: попытки кончились, а курс не сдан. */
+    public boolean isQuizLocked(int defaultMax) {
+        return !isCompleted && attemptsLeft(defaultMax) == 0;
+    }
+
     @Column(name = "current_step_order", nullable = false)
     private Integer currentStepOrder = 1;
 }

@@ -28,5 +28,9 @@ public class StudentAdminDTO {
         private final Long subjectId;
         private final String title;
         private final boolean completed;
+        private final int attemptsUsed;
+        private final int attemptsLeft;
+        /** Попытки теста закончились — нужна разблокировка. */
+        private final boolean quizLocked;
     }
 }
