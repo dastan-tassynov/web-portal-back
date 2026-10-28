@@ -36,6 +36,8 @@ public class AppProperties {
     private final Quiz quiz = new Quiz();
     @Valid
     private final Payment payment = new Payment();
+    @Valid
+    private final Mail mail = new Mail();
     /** Адрес фронтенда — для ссылок возврата после оплаты. */
     private String siteUrl = "http://localhost:4200";
 
@@ -125,6 +127,24 @@ public class AppProperties {
         private final Kaspi kaspi = new Kaspi();
         @Valid
         private final Halyk halyk = new Halyk();
+    }
+
+    /** Отправка писем (код подтверждения e-mail). */
+    @Getter
+    @Setter
+    public static class Mail {
+        /** false — письма не уходят, код пишется в лог (разработка). */
+        private boolean enabled;
+        private String from;
+        /** Срок жизни кода подтверждения. */
+        @NotNull
+        private Duration codeTtl = Duration.ofMinutes(15);
+        /** Не чаще одного письма в столько секунд. */
+        @Min(10)
+        private int resendCooldownSeconds = 60;
+        /** Столько неверных вводов — и код сгорает. */
+        @Min(1)
+        private int maxCodeAttempts = 5;
     }
 
     /** Halyk ePay (homebank.kz). */

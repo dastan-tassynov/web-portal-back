@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.validation.Valid;
 import java.util.List;
 
-/** Поддержка слушателей (ADMIN и SUPERADMIN). */
+/** Поддержка студентов (ADMIN и SUPERADMIN). */
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor

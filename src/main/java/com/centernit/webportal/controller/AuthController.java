@@ -3,6 +3,8 @@ package com.centernit.webportal.controller;
 import com.centernit.webportal.dto.auth.AuthResponse;
 import com.centernit.webportal.dto.auth.LoginRequest;
 import com.centernit.webportal.dto.auth.RegisterRequest;
+import com.centernit.webportal.dto.auth.ResendCodeRequest;
+import com.centernit.webportal.dto.auth.VerifyEmailRequest;
 import com.centernit.webportal.dto.common.MessageResponse;
 import com.centernit.webportal.dto.common.UserDTO;
 import com.centernit.webportal.security.CurrentUserService;
@@ -30,7 +32,19 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public MessageResponse register(@Valid @RequestBody RegisterRequest request) {
         authService.register(request);
-        return MessageResponse.of("Регистрация выполнена успешно");
+        return MessageResponse.of("Мы отправили код подтверждения на " + request.getUsername().trim());
+    }
+
+    /** Код из письма → e-mail подтверждён и сразу выдаётся токен (вход). */
+    @PostMapping("/verify-email")
+    public AuthResponse verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        return authService.verifyEmail(request.getEmail(), request.getCode());
+    }
+
+    @PostMapping("/resend-code")
+    public MessageResponse resendCode(@Valid @RequestBody ResendCodeRequest request) {
+        authService.resendCode(request.getEmail());
+        return MessageResponse.of("Если такой e-mail ожидает подтверждения, мы отправили новый код");
     }
 
     @PostMapping("/login")

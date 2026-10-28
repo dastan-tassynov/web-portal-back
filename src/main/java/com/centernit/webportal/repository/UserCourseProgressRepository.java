@@ -18,7 +18,7 @@ public interface UserCourseProgressRepository extends JpaRepository<UserCoursePr
 
     List<UserCourseProgress> findByUserId(Long userId);
 
-    /** Слушатели, у которых закончились попытки теста (курс не сдан). */
+    /** Студенты, у которых закончились попытки теста (курс не сдан). */
     @Query("select p from UserCourseProgress p join fetch p.user join fetch p.subject "
             + "where p.isCompleted = false and p.attemptsCount >= coalesce(p.attemptsAllowed, :max) "
             + "order by p.lastAttemptDate desc")

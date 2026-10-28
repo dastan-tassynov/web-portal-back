@@ -45,6 +45,6 @@ public class Certificate {
 
     private LocalDateTime orleuSentAt;
 
-    /** ID записи слушателя в реестре (pedId) — нужен для обновления ФИО. */
+    /** ID записи студента в реестре (pedId) — нужен для обновления ФИО. */
     private Long orleuPedId;
 }

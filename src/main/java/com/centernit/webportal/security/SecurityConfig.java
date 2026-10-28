@@ -60,7 +60,7 @@ public class SecurityConfig {
                         .antMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // Публичная часть сайта
-                        .antMatchers("/api/auth/login", "/api/auth/register").permitAll()
+                        .antMatchers("/api/auth/login", "/api/auth/register", "/api/auth/verify-email", "/api/auth/resend-code").permitAll()
                         .antMatchers("/api/public/**").permitAll()
 
                         // Видео: доступ проверяется по подписанному stream-токену в самом контроллере

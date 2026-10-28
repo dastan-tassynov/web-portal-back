@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * HTTP-клиент API Өрлеу (реестр слушателей курсов ПК, «LMS»).
+ * HTTP-клиент API Өрлеу (реестр студентов курсов ПК, «LMS»).
  * Документация: /import, /listener, /update, /op, /coursetypes; авторизация — Bearer-токен, привязанный к БИН.
  * Клиент только ходит в сеть и разбирает ответы; что и когда отправлять, решает {@link OrleuSyncService}.
  */
@@ -35,19 +35,19 @@ public class OrleuClient {
     private final AppProperties properties;
     private final ObjectMapper objectMapper;
 
-    /** POST /import — добавить слушателей. */
+    /** POST /import — добавить студентов. */
     public Result importListeners(List<Map<String, Object>> rows) {
         String url = withBin("/import").toUriString();
         return exchange(url, HttpMethod.POST, rows);
     }
 
-    /** PUT /update — обновить запись слушателя по pedId. */
+    /** PUT /update — обновить запись студента по pedId. */
     public Result update(long pedId, Map<String, Object> row) {
         String url = withBin("/update").queryParam("updatedPedId", pedId).toUriString();
         return exchange(url, HttpMethod.PUT, row);
     }
 
-    /** GET /listener — записи слушателя по ИИН (и коду программы). */
+    /** GET /listener — записи студента по ИИН (и коду программы). */
     public List<JsonNode> listener(String iin, String programCode) {
         UriComponentsBuilder builder = withBin("/listener").queryParam("iin", iin);
         if (programCode != null && !programCode.isBlank()) {

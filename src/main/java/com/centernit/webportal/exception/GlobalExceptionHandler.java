@@ -30,6 +30,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApi(ApiException ex) {
+        if (ex.getCode() != null) {
+            return ResponseEntity.status(ex.getStatus())
+                    .body(ErrorResponse.withCode(ex.getStatus().value(), ex.getCode(), ex.getMessage()));
+        }
         return build(ex.getStatus(), ex.getMessage());
     }
 

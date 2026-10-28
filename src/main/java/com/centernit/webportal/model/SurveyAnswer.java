@@ -5,7 +5,7 @@ import lombok.Setter;
 
 import javax.persistence.*;
 
-/** Ответ на вопрос анкеты слушателя (см. SurveyDefinition). */
+/** Ответ на вопрос анкеты студента (см. SurveyDefinition). */
 @Entity
 @Table(name = "portal_survey_answers",
         uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "question_key"}))

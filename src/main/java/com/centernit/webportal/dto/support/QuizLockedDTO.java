@@ -5,7 +5,7 @@ import lombok.Getter;
 
 import java.time.LocalDateTime;
 
-/** Слушатель, у которого закончились попытки теста. */
+/** Студент, у которого закончились попытки теста. */
 @Getter
 @Builder
 public class QuizLockedDTO {

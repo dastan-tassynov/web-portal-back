@@ -7,7 +7,7 @@ import lombok.Getter;
 import java.util.List;
 import java.util.Map;
 
-/** Анкета слушателя на языке пользователя + уже сохранённые ответы. */
+/** Анкета студента на языке пользователя + уже сохранённые ответы. */
 @Getter
 @Builder
 public class SurveyDTO {

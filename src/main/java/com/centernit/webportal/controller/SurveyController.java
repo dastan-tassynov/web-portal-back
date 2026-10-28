@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
 
-/** Анкета слушателя. */
+/** Анкета студента. */
 @RestController
 @RequiredArgsConstructor
 public class SurveyController {

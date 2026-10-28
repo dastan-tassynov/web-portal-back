@@ -31,6 +31,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final EmailVerificationService emailVerification;
 
     /**
      * Хэш-«пустышка»: если пользователя нет, всё равно выполняем проверку BCrypt.
@@ -55,8 +56,30 @@ public class AuthService {
         user.setPhoneNumber(StringUtils.hasText(request.getPhoneNumber()) ? request.getPhoneNumber().trim() : null);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.getRoles().add(Role.ROLE_USER);
+        user.setEmailVerified(false);
         userRepository.save(user);
         log.info("New user registered: id={}", user.getId());
+        // Код на почту; войти можно только после подтверждения
+        emailVerification.sendCode(user, false);
+    }
+
+    /** Ввод кода из письма. Успех — e-mail подтверждён и сразу выполняется вход. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public AuthResponse verifyEmail(String email, String code) {
+        User user = findByEmail(email)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, EmailVerificationService.CODE_INVALID, "Неверный код"));
+        if (!user.isEmailConfirmed()) {
+            emailVerification.verify(user, code);
+        }
+        return authResponse(user);
+    }
+
+    /** Новый код. Ответ одинаковый, есть ли такой e-mail или нет — чтобы нельзя было перебирать адреса. */
+    @Transactional
+    public void resendCode(String email) {
+        findByEmail(email)
+                .filter(user -> !user.isEmailConfirmed())
+                .ifPresent(user -> emailVerification.sendCode(user, true));
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +95,19 @@ public class AuthService {
         }
 
         User u = user.get();
+        if (!u.isEmailConfirmed()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
+                    "Подтвердите e-mail: введите код из письма");
+        }
+        return authResponse(u);
+    }
+
+    private Optional<User> findByEmail(String email) {
+        String username = normalizeEmail(email);
+        return userRepository.findByUsername(username).or(() -> userRepository.findByUsernameIgnoreCase(username));
+    }
+
+    private AuthResponse authResponse(User u) {
         return new AuthResponse(
                 jwtService.generateAccessToken(u.getUsername()),
                 u.getUsername(),

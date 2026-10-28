@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Анкета слушателя: обязательна перед первым курсом (как в Telegram-боте). */
+/** Анкета студента: обязательна перед первым курсом (как в Telegram-боте). */
 @Slf4j
 @Service
 @RequiredArgsConstructor

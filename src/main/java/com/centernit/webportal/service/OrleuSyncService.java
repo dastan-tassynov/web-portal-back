@@ -27,14 +27,14 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Передача слушателя в реестр (LMS) Өрлеу после сдачи итогового теста.
+ * Передача студента в реестр (LMS) Өрлеу после сдачи итогового теста.
  * <ol>
  *     <li>сертификат выдаётся → статус PENDING, после коммита — отправка в фоне;</li>
  *     <li>реестр принял (или запись уже есть) → SENT, запоминаем pedId для будущих правок;</li>
  *     <li>сбой связи/сервера → RETRY, планировщик повторяет каждые 10 минут (до max-retries);</li>
  *     <li>реестр отклонил данные → FAILED, администратор правит данные и жмёт «Отправить заново».</li>
  * </ol>
- * Выдача сертификата слушателю от реестра не зависит. Когда запускать — решает {@link OrleuSyncTriggers}.
+ * Выдача сертификата студенту от реестра не зависит. Когда запускать — решает {@link OrleuSyncTriggers}.
  */
 @Slf4j
 @Service
@@ -78,7 +78,7 @@ public class OrleuSyncService {
         }
     }
 
-    /** Отправить (или повторить) одного слушателя. Безопасно вызывать повторно. */
+    /** Отправить (или повторить) одного студента. Безопасно вызывать повторно. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public OrleuSyncStatus send(Long certificateId) {
         Certificate certificate = certificateRepository.findById(certificateId).orElse(null);
@@ -196,7 +196,7 @@ public class OrleuSyncService {
         User user = certificate.getUser();
         String[] name = nameParts(user);
         if (name[0].isEmpty() || name[1].isEmpty()) {
-            problems.add("в профиле слушателя нет фамилии или имени");
+            problems.add("в профиле студента нет фамилии или имени");
         }
         if (user.getIin() == null || !user.getIin().matches("\\d{12}")) {
             problems.add("ИИН должен состоять из 12 цифр");

@@ -15,7 +15,7 @@ import java.util.List;
 public class SubjectDetailsRequest {
     private Long directionId;
 
-    /** Код образовательной программы Өрлеу (programmUniqueCode из /op) — без него слушатель не уйдёт в реестр. */
+    /** Код образовательной программы Өрлеу (programmUniqueCode из /op) — без него студент не уйдёт в реестр. */
     @Size(max = 100)
     private String programCode;
 

@@ -20,7 +20,7 @@ public class DashboardSummaryDTO {
     private final List<MyCourse> courses;
     private final int profileCompleteness;
     private final boolean regionMissing;
-    /** Анкета слушателя пройдена (нужна перед началом обучения). */
+    /** Анкета студента пройдена (нужна перед началом обучения). */
     private final boolean surveyCompleted;
 
     @Getter

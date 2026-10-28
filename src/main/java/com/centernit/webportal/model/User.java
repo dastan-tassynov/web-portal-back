@@ -46,7 +46,14 @@ public class User {
     @Column(length = 300)
     private String workplace;
 
-    /** Когда пройдена анкета слушателя (обязательна перед обучением). */
+    /** Подтверждён ли e-mail кодом. null — старые аккаунты (до появления подтверждения), считаются подтверждёнными. */
+    private Boolean emailVerified;
+
+    public boolean isEmailConfirmed() {
+        return !Boolean.FALSE.equals(emailVerified);
+    }
+
+    /** Когда пройдена анкета студента (обязательна перед обучением). */
     private LocalDateTime surveyCompletedAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
