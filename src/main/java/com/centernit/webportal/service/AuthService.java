@@ -1,6 +1,7 @@
 package com.centernit.webportal.service;
 
 import com.centernit.webportal.common.PhoneNumbers;
+import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.auth.AuthResponse;
 import com.centernit.webportal.dto.auth.LoginRequest;
 import com.centernit.webportal.dto.auth.RegisterRequest;
@@ -33,6 +34,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailVerificationService emailVerification;
+    private final AppProperties properties;
 
     /**
      * Хэш-«пустышка»: если пользователя нет, всё равно выполняем проверку BCrypt.
@@ -40,8 +42,13 @@ public class AuthService {
      */
     private String dummyHash;
 
+    /**
+     * Регистрация. Если код из письма включён (app.mail.verification-required=true) —
+     * отправляем код и возвращаем empty: войти можно после подтверждения.
+     * Если выключен — e-mail сразу считается подтверждённым и сразу выполняется вход.
+     */
     @Transactional
-    public void register(RegisterRequest request) {
+    public Optional<AuthResponse> register(RegisterRequest request) {
         String username = normalizeEmail(request.getUsername());
         if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new ConflictException("Пользователь с таким e-mail уже зарегистрирован");
@@ -57,11 +64,20 @@ public class AuthService {
         user.setPhoneNumber(PhoneNumbers.normalize(request.getPhoneNumber()));
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.getRoles().add(Role.ROLE_USER);
-        user.setEmailVerified(false);
+        boolean codeRequired = verificationRequired();
+        user.setEmailVerified(!codeRequired);
         userRepository.save(user);
-        log.info("New user registered: id={}", user.getId());
+        log.info("New user registered: id={}, email code required={}", user.getId(), codeRequired);
+        if (!codeRequired) {
+            return Optional.of(authResponse(user));
+        }
         // Код на почту; войти можно только после подтверждения
         emailVerification.sendCode(user, false);
+        return Optional.empty();
+    }
+
+    public boolean verificationRequired() {
+        return properties.getMail().isVerificationRequired();
     }
 
     /** Ввод кода из письма. Успех — e-mail подтверждён и сразу выполняется вход. */
@@ -96,7 +112,7 @@ public class AuthService {
         }
 
         User u = user.get();
-        if (!u.isEmailConfirmed()) {
+        if (!u.isEmailConfirmed() && verificationRequired()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
                     "Подтвердите e-mail: введите код из письма");
         }

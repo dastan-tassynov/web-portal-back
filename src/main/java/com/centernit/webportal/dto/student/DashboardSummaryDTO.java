@@ -22,6 +22,22 @@ public class DashboardSummaryDTO {
     private final boolean regionMissing;
     /** Анкета студента пройдена (нужна перед началом обучения). */
     private final boolean surveyCompleted;
+    /** Дни с учебной активностью за последний год — для календаря. */
+    private final List<LocalDate> activeDays;
+    /** События по дням (запись на курс, попытка теста, сертификат) — показываются при клике на день. */
+    private final List<CalendarEvent> events;
+
+    @Getter
+    @AllArgsConstructor
+    public static class CalendarEvent {
+        private final LocalDate date;
+        /** ENROLLED | TEST | CERTIFICATE */
+        private final String type;
+        private final Long courseId;
+        private final String title;
+        /** Результат теста, % (для TEST). */
+        private final Integer score;
+    }
 
     @Getter
     @AllArgsConstructor

@@ -3,6 +3,7 @@ package com.centernit.webportal.controller;
 import com.centernit.webportal.dto.auth.AuthResponse;
 import com.centernit.webportal.dto.auth.LoginRequest;
 import com.centernit.webportal.dto.auth.RegisterRequest;
+import com.centernit.webportal.dto.auth.RegisterResponse;
 import com.centernit.webportal.dto.auth.ResendCodeRequest;
 import com.centernit.webportal.dto.auth.VerifyEmailRequest;
 import com.centernit.webportal.dto.common.MessageResponse;
@@ -30,9 +31,11 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public MessageResponse register(@Valid @RequestBody RegisterRequest request) {
-        authService.register(request);
-        return MessageResponse.of("Мы отправили код подтверждения на " + request.getUsername().trim());
+    public RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
+        return authService.register(request)
+                .map(RegisterResponse::loggedIn)
+                .orElseGet(() -> RegisterResponse.codeSent(
+                        "Мы отправили код подтверждения на " + request.getUsername().trim()));
     }
 
     /** Код из письма → e-mail подтверждён и сразу выдаётся токен (вход). */

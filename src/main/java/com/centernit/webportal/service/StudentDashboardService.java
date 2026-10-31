@@ -6,6 +6,8 @@ import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.SubjectTranslation;
 import com.centernit.webportal.model.User;
 import com.centernit.webportal.model.UserCourseProgress;
+import com.centernit.webportal.model.Certificate;
+import com.centernit.webportal.repository.CertificateRepository;
 import com.centernit.webportal.repository.EducationDocumentRepository;
 import com.centernit.webportal.repository.LessonRepository;
 import com.centernit.webportal.repository.UserCourseProgressRepository;
@@ -15,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +35,7 @@ public class StudentDashboardService {
     private final EducationDocumentRepository documentRepository;
     private final LocalizedContentService localizedContent;
     private final ActivityService activityService;
+    private final CertificateRepository certificateRepository;
 
     @Transactional(readOnly = true)
     public DashboardSummaryDTO summary(User user, Language language) {
@@ -60,6 +65,27 @@ public class StudentDashboardService {
                 })
                 .collect(Collectors.toList());
 
+        LocalDate from = today.minusDays(ActivityService.lookbackDays());
+        List<DashboardSummaryDTO.CalendarEvent> events = new ArrayList<>();
+        for (UserCourseProgress p : progress) {
+            Subject subject = p.getSubject();
+            String title = localizedContent.subjectTitle(subject, translations.get(subject.getId()));
+            if (p.getEnrolledAt() != null && !p.getEnrolledAt().toLocalDate().isBefore(from)) {
+                events.add(new DashboardSummaryDTO.CalendarEvent(p.getEnrolledAt().toLocalDate(), "ENROLLED", subject.getId(), title, null));
+            }
+            if (p.getLastAttemptDate() != null && !p.getLastAttemptDate().toLocalDate().isBefore(from)) {
+                events.add(new DashboardSummaryDTO.CalendarEvent(p.getLastAttemptDate().toLocalDate(), "TEST", subject.getId(), title, p.getLastScore()));
+            }
+        }
+        for (Certificate c : certificateRepository.findByUserIdOrderByIssuedAtDesc(user.getId())) {
+            if (c.getIssuedAt() == null || c.getIssuedAt().toLocalDate().isBefore(from)) continue;
+            Subject subject = c.getSubject();
+            String title = subject == null ? "" : localizedContent.subjectTitle(subject, translations.get(subject.getId()));
+            events.add(new DashboardSummaryDTO.CalendarEvent(c.getIssuedAt().toLocalDate(), "CERTIFICATE",
+                    subject == null ? null : subject.getId(), title, null));
+        }
+        events.sort(Comparator.comparing(DashboardSummaryDTO.CalendarEvent::getDate).reversed());
+
         int completed = (int) progress.stream().filter(UserCourseProgress::isCompleted).count();
         String[] nameParts = ProfileService.nameParts(user);
 
@@ -75,6 +101,8 @@ public class StudentDashboardService {
                 .profileCompleteness(ProfileService.completeness(user, nameParts, documentRepository.countByUserId(user.getId())))
                 .regionMissing(!StringUtils.hasText(user.getRegion()))
                 .surveyCompleted(user.getSurveyCompletedAt() != null)
+                .activeDays(activeDays.stream().sorted().collect(Collectors.toList()))
+                .events(events)
                 .build();
     }
 

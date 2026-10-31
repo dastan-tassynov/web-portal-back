@@ -133,3 +133,9 @@ model/       JPA-сущности
 - `ROLE_USER` — студент
 - `ROLE_ADMIN` — конструктор курсов, тесты, баннеры, отчёты
 - `ROLE_SUPERADMIN` — плюс управление пользователями. Роль SUPERADMIN через API не выдаётся.
+
+## Код подтверждения e-mail (временно выключен)
+
+`app.mail.verification-required=false` — регистрация без 4-значного кода, после неё сразу вход.
+Когда почта centr-bilim@list.ru будет настроена (пароль для внешних приложений в `spring.mail.password`
+и `app.mail.enabled=true`), поставьте `app.mail.verification-required=true`.

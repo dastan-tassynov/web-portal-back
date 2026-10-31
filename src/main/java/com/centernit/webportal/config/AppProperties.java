@@ -141,6 +141,11 @@ public class AppProperties {
         /** false — письма не уходят, код пишется в лог (разработка). */
         private boolean enabled;
         private String from;
+        /**
+         * Требовать 4-значный код из письма при регистрации.
+         * false — код не нужен: после регистрации сразу вход (пока почта не настроена).
+         */
+        private boolean verificationRequired = true;
         /** Срок жизни кода подтверждения. */
         @NotNull
         private Duration codeTtl = Duration.ofMinutes(15);
