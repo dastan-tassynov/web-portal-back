@@ -18,6 +18,7 @@ import com.centernit.webportal.model.User;
 import com.centernit.webportal.repository.ContestEntryRepository;
 import com.centernit.webportal.repository.ContestNominationRepository;
 import com.centernit.webportal.repository.CourseOrderRepository;
+import com.centernit.webportal.repository.LessonRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class PaymentService {
 
     private final CourseOrderRepository orderRepository;
     private final CourseAccessService accessService;
+    private final LessonRepository lessonRepository;
     private final LocalizedContentService localizedContent;
     private final NotificationService notificationService;
     private final ContestNominationRepository nominationRepository;
@@ -62,6 +64,10 @@ public class PaymentService {
         }
         if (accessService.hasAccess(user, subject)) {
             throw new ConflictException("Курс уже доступен");
+        }
+        if (lessonRepository.countBySubjectId(subjectId) == 0) {
+            // курс из Өрлеу заведён автоматически, но ещё не наполнен — не продаём пустой курс
+            throw new ConflictException("Курс ещё готовится — материалы скоро появятся");
         }
 
         CourseOrder order = orderRepository

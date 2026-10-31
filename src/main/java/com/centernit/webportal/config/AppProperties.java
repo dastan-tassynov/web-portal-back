@@ -97,6 +97,11 @@ public class AppProperties {
         /** Сколько раз автоматически повторять отправку при сбоях связи. */
         @Min(1)
         private int maxRetries = 10;
+        /** Как в боте: каждая новая программа из /op сразу становится курсом в каталоге (наполняет админ). */
+        private boolean autoCreateCourses = true;
+        /** Цена и часы для курса, созданного из программы Өрлеу (как в боте: 18 000 тг, бланки — 80 часов). */
+        private java.math.BigDecimal defaultCoursePrice = new java.math.BigDecimal("18000");
+        private int defaultCourseHours = 80;
 
         public boolean isEnabled() {
             return enabled && token != null && !token.isBlank() && baseUrl != null && !baseUrl.isBlank();

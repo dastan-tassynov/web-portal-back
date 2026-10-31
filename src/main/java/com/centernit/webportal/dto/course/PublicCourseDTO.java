@@ -25,4 +25,6 @@ public class PublicCourseDTO {
 
     @JsonProperty("free")
     private final boolean free;
+    /** 0 — курс заведён (например, из Өрлеу), но ещё не наполнен: показываем «Курс готовится». */
+    private final int lessonCount;
 }

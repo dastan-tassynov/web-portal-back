@@ -77,7 +77,7 @@ public class OrleuAdminService {
     }
 
     /** «Обновить из Өрлеу» — не дожидаясь ночной синхронизации. */
-    public int syncPrograms() {
+    public OrleuProgramService.SyncResult syncPrograms() {
         return call(programService::sync);
     }
 

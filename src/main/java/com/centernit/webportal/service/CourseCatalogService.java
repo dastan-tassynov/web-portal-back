@@ -81,6 +81,13 @@ public class CourseCatalogService {
         Map<Long, SubjectTranslation> translations = localizedContent.subjectTranslations(
                 subjects.stream().map(Subject::getId).collect(Collectors.toList()), language);
         Map<String, OrleuProgram> programs = orleuPrograms.byCode();
+        Map<Long, Long> lessonCounts = new java.util.HashMap<>();
+        if (!subjects.isEmpty()) {
+            for (Object[] row : lessonRepository.countBySubjectIds(
+                    subjects.stream().map(Subject::getId).collect(Collectors.toList()))) {
+                lessonCounts.put((Long) row[0], ((Number) row[1]).longValue());
+            }
+        }
         return subjects.stream()
                 .map(subject -> {
                     SubjectTranslation t = translations.get(subject.getId());
@@ -98,6 +105,7 @@ public class CourseCatalogService {
                             .hours(subject.getHours())
                             .price(subject.getPrice())
                             .free(subject.isFree())
+                            .lessonCount(lessonCounts.getOrDefault(subject.getId(), 0L).intValue())
                             .build();
                 })
                 .collect(Collectors.toList());

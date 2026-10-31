@@ -5,6 +5,7 @@ import com.centernit.webportal.dto.orleu.OrleuCertificateDTO;
 import com.centernit.webportal.dto.orleu.OrleuOverviewDTO;
 import com.centernit.webportal.dto.orleu.OrleuProgramDTO;
 import com.centernit.webportal.service.OrleuAdminService;
+import com.centernit.webportal.service.OrleuProgramService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,6 +45,8 @@ public class AdminOrleuController {
 
     @PostMapping("/programs/sync")
     public MessageResponse syncPrograms() {
-        return MessageResponse.of("Программ из Өрлеу: " + orleuAdminService.syncPrograms());
+        OrleuProgramService.SyncResult result = orleuAdminService.syncPrograms();
+        return MessageResponse.of("Программ из Өрлеу: " + result.getPrograms()
+                + (result.getCoursesCreated() > 0 ? ". Новых курсов в каталоге: " + result.getCoursesCreated() : ". Новых курсов нет"));
     }
 }

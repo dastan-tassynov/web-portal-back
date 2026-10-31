@@ -5,6 +5,7 @@ import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.model.OrleuProgram;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.repository.OrleuProgramRepository;
+import com.centernit.webportal.repository.SubjectRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,7 @@ public class OrleuProgramService {
     public static final String OTHER_GROUP = "OTHER";
 
     private final OrleuProgramRepository repository;
+    private final SubjectRepository subjectRepository;
     private final OrleuClient orleuClient;
     private final AppProperties properties;
     private final Clock clock;
@@ -72,9 +74,28 @@ public class OrleuProgramService {
         syncQuietly();
     }
 
-    /** Загрузить /op и обновить справочник. @return сколько программ получено. */
+    /** Итог синхронизации: сколько программ получено и сколько новых курсов появилось в каталоге. */
+    public static final class SyncResult {
+        private final int programs;
+        private final int coursesCreated;
+
+        SyncResult(int programs, int coursesCreated) {
+            this.programs = programs;
+            this.coursesCreated = coursesCreated;
+        }
+
+        public int getPrograms() {
+            return programs;
+        }
+
+        public int getCoursesCreated() {
+            return coursesCreated;
+        }
+    }
+
+    /** Загрузить /op, обновить справочник и завести курсы для новых программ. */
     @Transactional
-    public int sync() {
+    public SyncResult sync() {
         List<JsonNode> programs = orleuClient.programs();
         LocalDateTime now = LocalDateTime.now(clock);
         Map<Long, OrleuProgram> existing = repository.findAll().stream()
@@ -102,8 +123,44 @@ public class OrleuProgramService {
             repository.save(program);
             count++;
         }
-        log.info("Orleu programs synced: {}", count);
-        return count;
+        int created = properties.getOrleu().isAutoCreateCourses() ? createMissingCourses() : 0;
+        log.info("Orleu programs synced: {}, new courses: {}", count, created);
+        return new SyncResult(count, created);
+    }
+
+    /**
+     * Как CourseUpdateService в боте: программа Өрлеу без курса на сайте → новый курс
+     * (название из Өрлеу, цена и часы по умолчанию). Уроки и тест добавляет администратор;
+     * пока уроков нет, курс виден в каталоге, но купить его нельзя.
+     * Выключенные в Өрлеу программы и коды, по которым курс уже есть (в т.ч. заведённый вручную), пропускаются.
+     */
+    int createMissingCourses() {
+        java.util.Set<String> codes = subjectRepository.findAll().stream()
+                .map(s -> normalize(s.getProgramCode()))
+                .collect(Collectors.toSet());
+        AppProperties.Orleu cfg = properties.getOrleu();
+        int created = 0;
+        for (OrleuProgram program : repository.findAll()) {
+            String code = normalize(program.getCode());
+            if (!program.isEnabled() || code.isEmpty() || codes.contains(code) || !StringUtils.hasText(program.getName())) {
+                continue;
+            }
+            String title = program.getName().trim();
+            if (subjectRepository.existsByTitle(title)) {
+                title = title + " (" + program.getCode().trim() + ")"; // название курса уникально
+            }
+            Subject subject = new Subject();
+            subject.setTitle(title.length() > 255 ? title.substring(0, 255) : title);
+            subject.setProgramCode(program.getCode().trim());
+            subject.setLanguage(Language.RU.code());
+            subject.setHours(cfg.getDefaultCourseHours());
+            subject.setPrice(cfg.getDefaultCoursePrice());
+            subjectRepository.save(subject);
+            codes.add(code);
+            created++;
+            log.info("Course created from Orleu program {}: {}", program.getCode(), title);
+        }
+        return created;
     }
 
     @Transactional(readOnly = true)
