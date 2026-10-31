@@ -78,6 +78,13 @@ model/       JPA-сущности
 - Кабинет администратора → «Өрлеу (LMS)»: счётчики, проверка связи (`/coursetypes`), проблемные записи, повтор.
   API: `GET /api/admin/orleu`, `POST /api/admin/orleu/certificates/{id}/resend`, `GET /api/admin/orleu/ping`, `GET /api/admin/orleu/programs`.
 
+## Сертификаты
+
+- `GET /api/student/certificates` — все выданные сертификаты студента (номер, дата, часы, балл, принят ли реестром Өрлеу).
+- `GET /api/student/certificates/download/{subjectId}` — сертификат (RU/KK по `?lang=`, `useStamp=false` — без печати).
+- `GET /api/student/certificates/download/{subjectId}/appendix` — приложение: модули программы с часами (в бланке),
+  ФИО, дата выдачи и регистрационный номер — как в Telegram-боте.
+
 ## Подтверждение e-mail (4-значный код)
 
 После регистрации на почту уходит код (действует 15 минут, 5 попыток, повторная отправка — не чаще раза в минуту).

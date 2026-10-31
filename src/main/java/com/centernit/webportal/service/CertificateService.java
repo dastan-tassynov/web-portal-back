@@ -3,6 +3,7 @@ package com.centernit.webportal.service;
 import com.centernit.webportal.common.Language;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.course.CertificateVerificationResponse;
+import com.centernit.webportal.dto.course.MyCertificateDTO;
 import com.centernit.webportal.exception.ForbiddenException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.Certificate;
@@ -44,7 +45,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Выдача сертификатов и приложений к ним (PDF поверх шаблонов из resources/templates).
@@ -56,8 +59,11 @@ import java.util.UUID;
 public class CertificateService {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    private static final String FONT = "templates/roboto.ttf";
+    /** Times New Roman — как в бланках и в Telegram-боте (кириллица и казахские буквы есть). */
+    private static final String FONT = "templates/tnr.ttf";
     private static final int CERTIFICATE_NUMBER_OFFSET = 10_000;
+    /** Середина строки «Фамилия, имя, отчество» на бланке приложения. */
+    private static final float APPENDIX_NAME_CENTER_X = 459;
 
     private final CertificateRepository certificateRepository;
     private final UserCourseProgressRepository progressRepository;
@@ -112,14 +118,42 @@ public class CertificateService {
                 .orElseGet(() -> issue(user, subject, language));
     }
 
-    @Transactional(readOnly = true)
-    public byte[] generateAppendix(User user, Long subjectId, boolean useStamp) {
-        requireCompletedCourse(user, subjectId);
+    /**
+     * Приложение к сертификату (модули программы и часы — в бланке): ФИО на строке «Фамилия, имя, отчество»,
+     * дата выдачи и регистрационный номер — как в Telegram-боте.
+     */
+    @Transactional
+    public byte[] generateAppendix(User user, Long subjectId, Language language, boolean useStamp) {
+        Subject subject = requireCompletedCourse(user, subjectId);
+        Certificate certificate = ensureIssued(user, subject, language);
         String template = "templates/" + (useStamp ? "APPFINALSTAMP.pdf" : "APP_BEZ_STAMP.pdf");
         try (PdfTemplate pdf = PdfTemplate.open(template)) {
-            text(pdf.canvas(), pdf.font(), 14, 180, 565, user.getFullName());
+            PdfCanvas canvas = pdf.canvas();
+            String fullName = user.getFullName();
+            if (fullName != null && !fullName.isBlank()) {
+                text(canvas, pdf.font(), 14, APPENDIX_NAME_CENTER_X - pdf.font().getWidth(fullName, 14) / 2, 386, fullName);
+            }
+            text(canvas, pdf.font(), 14, 142, 105, certificate.getIssuedAt().format(DATE_FORMAT));
+            text(canvas, pdf.font(), 14, 725, 105, certificate.getCertificateNumber());
             return pdf.finish();
         }
+    }
+
+    /** Мои сертификаты — все выданные, независимо от языка интерфейса и языка курса. */
+    @Transactional(readOnly = true)
+    public List<MyCertificateDTO> myCertificates(User user, Language language) {
+        return certificateRepository.findByUserIdOrderByIssuedAtDesc(user.getId()).stream()
+                .map(c -> MyCertificateDTO.builder()
+                        .subjectId(c.getSubject().getId())
+                        .courseTitle(localizedContent.subjectTitle(c.getSubject(), language))
+                        .certificateNumber(c.getCertificateNumber())
+                        .issuedAt(c.getIssuedAt().toLocalDate())
+                        .hours(c.getSubject().getHours())
+                        .score(progressRepository.findByUserIdAndSubjectId(user.getId(), c.getSubject().getId())
+                                .map(UserCourseProgress::getLastScore).orElse(null))
+                        .inRegistry(c.getOrleuStatus() == OrleuSyncStatus.SENT)
+                        .build())
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)

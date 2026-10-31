@@ -24,6 +24,8 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
     List<Certificate> findByOrleuStatusInOrderByIssuedAtDesc(Collection<OrleuSyncStatus> statuses);
 
     @EntityGraph(attributePaths = {"user", "subject"})
+    List<Certificate> findByUserIdOrderByIssuedAtDesc(Long userId);
+
     List<Certificate> findByUserIdAndOrleuStatus(Long userId, OrleuSyncStatus status);
 
     long countByOrleuStatus(OrleuSyncStatus status);
