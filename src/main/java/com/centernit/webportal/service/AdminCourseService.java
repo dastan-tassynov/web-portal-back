@@ -1,5 +1,8 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.common.CourseRules;
+import com.centernit.webportal.repository.CourseScheduleItemRepository;
+
 import com.centernit.webportal.common.Language;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.admin.AdminLessonDTO;
@@ -43,6 +46,7 @@ import java.util.stream.Collectors;
 public class AdminCourseService {
 
     private final SubjectRepository subjectRepository;
+    private final CourseScheduleItemRepository scheduleRepository;
     private final SubjectTranslationRepository subjectTranslationRepository;
     private final LessonRepository lessonRepository;
     private final LessonTranslationRepository lessonTranslationRepository;
@@ -82,6 +86,7 @@ public class AdminCourseService {
         subject.setDescription(request.getDescription());
         subject.setHours(request.getHours());
         subject.setPrice(normalizePrice(request.getPrice()));
+        CourseRules.requireMinHours(subject.getHours(), subject.isFree());
         subject.setCreatedBy(author);
         Subject saved = subjectRepository.save(subject);
 
@@ -94,6 +99,7 @@ public class AdminCourseService {
     public void updatePrice(Long subjectId, BigDecimal price) {
         Subject subject = getSubject(subjectId);
         subject.setPrice(normalizePrice(price));
+        CourseRules.requireMinHours(subject.getHours(), subject.isFree());
         log.info("Subject price changed: id={}, price={}", subjectId, subject.getPrice());
     }
 
@@ -119,6 +125,7 @@ public class AdminCourseService {
     public String deleteSubject(Long subjectId) {
         Subject subject = getSubject(subjectId);
         String title = subject.getTitle();
+        scheduleRepository.deleteBySubjectId(subjectId);
         subjectRepository.delete(subject);
         log.info("Subject deleted: id={}", subjectId);
         return title;

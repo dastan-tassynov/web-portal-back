@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import com.centernit.webportal.model.CourseScheduleItem;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -36,6 +38,7 @@ public class StudentDashboardService {
     private final LocalizedContentService localizedContent;
     private final ActivityService activityService;
     private final CertificateRepository certificateRepository;
+    private final CourseScheduleService scheduleService;
 
     @Transactional(readOnly = true)
     public DashboardSummaryDTO summary(User user, Language language) {
@@ -83,6 +86,17 @@ public class StudentDashboardService {
             String title = subject == null ? "" : localizedContent.subjectTitle(subject, translations.get(subject.getId()));
             events.add(new DashboardSummaryDTO.CalendarEvent(c.getIssuedAt().toLocalDate(), "CERTIFICATE",
                     subject == null ? null : subject.getId(), title, null));
+        }
+        // Занятия по расписанию курсов слушателя — и прошедшие (за год), и будущие
+        Map<Long, String> courseTitles = courses.stream()
+                .collect(Collectors.toMap(DashboardSummaryDTO.MyCourse::getId, DashboardSummaryDTO.MyCourse::getTitle, (a, b) -> a));
+        for (CourseScheduleItem item : scheduleService.forSubjects(subjectIds)) {
+            LocalDate day = item.getStartsAt().toLocalDate();
+            if (day.isBefore(from)) continue;
+            Long courseId = item.getSubject().getId();
+            events.add(new DashboardSummaryDTO.CalendarEvent(day, "CLASS", courseId, item.getTitle(), null,
+                    item.getStartsAt().toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")),
+                    courseTitles.get(courseId), item.getType(), item.getLink()));
         }
         events.sort(Comparator.comparing(DashboardSummaryDTO.CalendarEvent::getDate).reversed());
 

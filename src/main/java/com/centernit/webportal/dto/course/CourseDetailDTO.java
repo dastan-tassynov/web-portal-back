@@ -31,6 +31,11 @@ public class CourseDetailDTO {
     @JsonProperty("hasPlan")
     private final boolean hasPlan;
     private final List<Author> authors;
+    /** Расписание занятий (п. 24.3); ссылки на встречи — только слушателям курса. */
+    private final List<ScheduleItemDTO> schedule;
+    /** У курса есть материалы посткурсового сопровождения (п. 24.4). */
+    @JsonProperty("hasPostCourse")
+    private final boolean hasPostCourse;
     private final Viewer viewer;
 
     @Getter

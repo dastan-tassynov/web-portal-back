@@ -1,5 +1,9 @@
 package com.centernit.webportal.controller;
 
+import com.centernit.webportal.dto.admin.ScheduleRequest;
+import com.centernit.webportal.dto.course.ScheduleItemDTO;
+import com.centernit.webportal.service.CourseScheduleService;
+
 import com.centernit.webportal.dto.admin.AdminDirectionDTO;
 import com.centernit.webportal.dto.admin.DirectionRequest;
 import com.centernit.webportal.dto.admin.SubjectDetailsDTO;
@@ -49,6 +53,7 @@ import java.util.List;
 public class AdminContentController {
 
     private final CourseDetailsService courseDetailsService;
+    private final CourseScheduleService scheduleService;
     private final ContentService contentService;
     private final ApplicationService applicationService;
     private final ProfileService profileService;
@@ -87,6 +92,17 @@ public class AdminContentController {
     @PutMapping("/courses/subjects/{id}/details")
     public SubjectDetailsDTO updateSubjectDetails(@PathVariable Long id, @Valid @RequestBody SubjectDetailsRequest request) {
         return courseDetailsService.updateSubjectDetails(id, request);
+    }
+
+    /** Расписание учебных занятий курса (п. 24.3 Правил). */
+    @GetMapping("/courses/subjects/{id}/schedule")
+    public List<ScheduleItemDTO> schedule(@PathVariable Long id) {
+        return scheduleService.adminSchedule(id);
+    }
+
+    @PutMapping("/courses/subjects/{id}/schedule")
+    public List<ScheduleItemDTO> saveSchedule(@PathVariable Long id, @Valid @RequestBody ScheduleRequest request) {
+        return scheduleService.replaceSchedule(id, request.getItems());
     }
 
     @PostMapping(value = "/courses/subjects/{id}/plan", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

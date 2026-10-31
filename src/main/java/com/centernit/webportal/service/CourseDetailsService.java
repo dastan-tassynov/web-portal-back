@@ -1,5 +1,7 @@
 package com.centernit.webportal.service;
 
+import com.centernit.webportal.common.CourseRules;
+
 import com.centernit.webportal.common.Language;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.admin.AdminDirectionDTO;
@@ -52,6 +54,7 @@ public class CourseDetailsService {
     private final OrleuProgramService orleuPrograms;
     private final FileStorageService fileStorage;
     private final AppProperties properties;
+    private final CourseScheduleService scheduleService;
 
     // ------------------------------------------------------------ публичное
 
@@ -96,6 +99,9 @@ public class CourseDetailsService {
                 .authors(authorRepository.findBySubjectIdOrderBySortOrderAscIdAsc(subjectId).stream()
                         .map(a -> new CourseDetailDTO.Author(a.getFullName(), a.getPosition()))
                         .collect(Collectors.toList()))
+                .schedule(scheduleService.schedule(subjectId,
+                        viewer.map(user -> user.isStaff() || accessService.hasAccess(user, subject)).orElse(false)))
+                .hasPostCourse(StringUtils.hasText(subject.getPostCourseMaterials()))
                 .viewer(viewer.map(user -> viewerInfo(user, subject, lessonCount)).orElse(null))
                 .build();
     }
@@ -157,7 +163,12 @@ public class CourseDetailsService {
         subject.setDirection(request.getDirectionId() == null ? null
                 : directionRepository.findById(request.getDirectionId())
                 .orElseThrow(() -> new NotFoundException("Направление не найдено")));
+        CourseRules.requireMinHours(request.getHours(), subject.isFree());
         subject.setHours(request.getHours());
+        if (request.getPostCourseMaterials() != null) {
+            subject.setPostCourseMaterials(StringUtils.hasText(request.getPostCourseMaterials())
+                    ? request.getPostCourseMaterials().trim() : null);
+        }
         if (request.getProgramCode() != null) {
             String code = request.getProgramCode().trim();
             if (code.isEmpty()) {
@@ -228,6 +239,7 @@ public class CourseDetailsService {
                 .directionId(subject.getDirection() != null ? subject.getDirection().getId() : null)
                 .hours(subject.getHours())
                 .objectives(subject.getObjectives())
+                .postCourseMaterials(subject.getPostCourseMaterials())
                 .authors(authorRepository.findBySubjectIdOrderBySortOrderAscIdAsc(subject.getId()).stream()
                         .map(a -> {
                             SubjectDetailsRequest.Author dto = new SubjectDetailsRequest.Author();

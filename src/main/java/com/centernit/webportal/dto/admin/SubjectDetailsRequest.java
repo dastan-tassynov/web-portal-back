@@ -26,6 +26,10 @@ public class SubjectDetailsRequest {
     @Size(max = 20000)
     private String objectives;
 
+    /** Посткурсовое сопровождение (п. 24.4): HTML из Word или текст. null — не менять. */
+    @Size(max = 20_000_000)
+    private String postCourseMaterials;
+
     @Valid
     @Size(max = 30)
     private List<Author> authors = new ArrayList<>();

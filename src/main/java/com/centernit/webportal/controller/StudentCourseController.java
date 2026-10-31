@@ -1,5 +1,8 @@
 package com.centernit.webportal.controller;
 
+import com.centernit.webportal.dto.course.CourseSupportDTO;
+import com.centernit.webportal.service.CourseScheduleService;
+
 import com.centernit.webportal.common.Language;
 import com.centernit.webportal.dto.course.CourseLessonsResponse;
 import com.centernit.webportal.dto.course.LessonCompleteResponse;
@@ -26,6 +29,7 @@ public class StudentCourseController {
     private final CourseCatalogService catalogService;
     private final ProgressService progressService;
     private final CurrentUserService currentUser;
+    private final CourseScheduleService scheduleService;
 
     @GetMapping("/subjects")
     public List<SubjectShortDTO> getSubjects(@RequestParam(defaultValue = "false") boolean purchasedOnly,
@@ -42,6 +46,12 @@ public class StudentCourseController {
     @GetMapping("/subjects/{subjectId}/lessons")
     public CourseLessonsResponse getLessons(@PathVariable Long subjectId, Language lang) {
         return catalogService.getLessons(currentUser.getCurrentUser(), subjectId, lang);
+    }
+
+    /** Расписание занятий и посткурсовое сопровождение (открывается после сдачи курса). */
+    @GetMapping("/subjects/{subjectId}/support")
+    public CourseSupportDTO support(@PathVariable Long subjectId) {
+        return scheduleService.support(currentUser.getCurrentUser(), subjectId);
     }
 
     @PostMapping("/lessons/{lessonId}/complete")

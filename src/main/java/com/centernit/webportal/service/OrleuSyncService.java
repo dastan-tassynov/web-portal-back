@@ -196,7 +196,7 @@ public class OrleuSyncService {
         User user = certificate.getUser();
         String[] name = nameParts(user);
         if (name[0].isEmpty() || name[1].isEmpty()) {
-            problems.add("в профиле студента нет фамилии или имени");
+            problems.add("в профиле слушателя нет фамилии или имени");
         }
         if (user.getIin() == null || !user.getIin().matches("\\d{12}")) {
             problems.add("ИИН должен состоять из 12 цифр");

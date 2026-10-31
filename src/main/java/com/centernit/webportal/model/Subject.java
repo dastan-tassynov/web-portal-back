@@ -54,6 +54,13 @@ public class Subject {
     /** Скрыт из каталога (как «выключенный» курс в боте). null — виден. Купившие сохраняют доступ. */
     private Boolean hidden;
 
+    /**
+     * Материалы посткурсового сопровождения (п. 24.4 Правил): методические материалы, ссылки, консультации.
+     * HTML (в т.ч. из Word) или простой текст. Открываются слушателю после сдачи итогового теста.
+     */
+    @Column(columnDefinition = "TEXT")
+    private String postCourseMaterials;
+
     public boolean isHiddenFromCatalog() {
         return Boolean.TRUE.equals(hidden);
     }

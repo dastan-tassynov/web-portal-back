@@ -31,12 +31,24 @@ public class DashboardSummaryDTO {
     @AllArgsConstructor
     public static class CalendarEvent {
         private final LocalDate date;
-        /** ENROLLED | TEST | CERTIFICATE */
+        /** ENROLLED | TEST | CERTIFICATE | CLASS (занятие по расписанию) */
         private final String type;
         private final Long courseId;
         private final String title;
         /** Результат теста, % (для TEST). */
         private final Integer score;
+        /** Время начала «HH:mm» (для CLASS). */
+        private final String time;
+        /** Курс занятия (для CLASS; в title — тема занятия). */
+        private final String courseTitle;
+        /** Тип занятия: LECTURE | WEBINAR | CONSULTATION | SELF_STUDY | TEST (для CLASS). */
+        private final String classType;
+        /** Ссылка на встречу (для CLASS). */
+        private final String link;
+
+        public CalendarEvent(LocalDate date, String type, Long courseId, String title, Integer score) {
+            this(date, type, courseId, title, score, null, null, null, null);
+        }
     }
 
     @Getter
