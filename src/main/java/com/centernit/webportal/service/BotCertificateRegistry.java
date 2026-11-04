@@ -42,7 +42,7 @@ public class BotCertificateRegistry {
         try {
             List<BotCertificate> found = jdbc().query(
                     "select c.certificate_number, c.issue_date, u.full_name, co.programm_name "
-                            + "from certificates c join users u on u.id = c.user_id join courses co on co.id = c.course_id "
+                            + "from certificates c left join users u on u.id = c.user_id left join courses co on co.programm_id = c.course_id "
                             + "where c.certificate_number = ?",
                     (rs, i) -> new BotCertificate(rs.getString(1), rs.getObject(2, LocalDate.class),
                             rs.getString(3), rs.getString(4)),
