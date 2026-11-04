@@ -38,6 +38,8 @@ public class AppProperties {
     private final Payment payment = new Payment();
     @Valid
     private final Mail mail = new Mail();
+    /** База Telegram-бота: только чтение, чтобы проверка на сайте находила сертификаты бота. */
+    private final BotDb botDb = new BotDb();
     /** Адрес фронтенда — для ссылок возврата после оплаты. */
     private String siteUrl = "http://localhost:4200";
 
@@ -58,6 +60,19 @@ public class AppProperties {
     @Setter
     public static class Cors {
         private List<String> allowedOrigins = new ArrayList<>();
+    }
+
+    @Getter
+    @Setter
+    public static class BotDb {
+        /** jdbc:postgresql://localhost:5432/center. Пусто — проверка ищет только сертификаты сайта. */
+        private String url;
+        private String username;
+        private String password;
+
+        public boolean isEnabled() {
+            return url != null && !url.isBlank();
+        }
     }
 
     @Getter

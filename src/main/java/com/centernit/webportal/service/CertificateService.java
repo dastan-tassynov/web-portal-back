@@ -61,11 +61,12 @@ public class CertificateService {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     /** Times New Roman — как в бланках и в Telegram-боте (кириллица и казахские буквы есть). */
     private static final String FONT = "templates/tnr.ttf";
-    private static final int CERTIFICATE_NUMBER_OFFSET = 10_000;
     /** Середина строки «Фамилия, имя, отчество» на бланке приложения. */
     private static final float APPENDIX_NAME_CENTER_X = 459;
 
     private final CertificateRepository certificateRepository;
+    private final CertificateNumbering numbering;
+    private final BotCertificateRegistry botCertificates;
     private final UserCourseProgressRepository progressRepository;
     private final CourseAccessService accessService;
     private final LocalizedContentService localizedContent;
@@ -169,7 +170,14 @@ public class CertificateService {
         Certificate cert = (byNumber
                 ? certificateRepository.findByCertificateNumber(number)
                 : certificateRepository.findByUuid(value))
-                .orElseThrow(() -> new NotFoundException("Документ с данным кодом не найден в системе"));
+                .orElse(null);
+        if (cert == null) {
+            // Сертификаты, выданные Telegram-ботом, — в его базе
+            return (byNumber ? botCertificates.find(number) : java.util.Optional.<BotCertificateRegistry.BotCertificate>empty())
+                    .map(b -> new CertificateVerificationResponse("VALID", b.getNumber(), shortName(b.getFullName()),
+                            b.getCourseTitle(), b.getIssuedAt(), null))
+                    .orElseThrow(() -> new NotFoundException("Документ с данным кодом не найден в системе"));
+        }
         Language language = Language.from(cert.getLang());
         String fullName = cert.getUser().getFullName();
         return new CertificateVerificationResponse(
@@ -219,9 +227,9 @@ public class CertificateService {
         certificate.setSubject(subject);
         certificate.setIssuedAt(LocalDateTime.now(clock));
         certificate.setLang(language.uiCode());
+        // Свой диапазон номеров сайта: 200001, 200002, … (у бота — с 10000)
+        certificate.setCertificateNumber(numbering.next());
         certificate = certificateRepository.save(certificate);
-        // Номер выводится из ID, поэтому нужна вторая запись после получения ID
-        certificate.setCertificateNumber(String.valueOf(CERTIFICATE_NUMBER_OFFSET + certificate.getId()));
         log.info("Certificate issued: number={}, user={}, subject={}",
                 certificate.getCertificateNumber(), user.getId(), subject.getId());
 
