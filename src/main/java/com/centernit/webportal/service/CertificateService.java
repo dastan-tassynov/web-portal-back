@@ -156,17 +156,48 @@ public class CertificateService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Проверка подлинности. Принимает номер, напечатанный на сертификате («№ 10123», «10123»),
+     * или служебный код из ссылки. По номеру (номера идут подряд) ФИО показывается сокращённо —
+     * «Фамилия И. О.», чтобы перебором номеров нельзя было собрать список всех слушателей.
+     */
     @Transactional(readOnly = true)
-    public CertificateVerificationResponse verify(String uuid) {
-        Certificate cert = certificateRepository.findByUuid(uuid)
+    public CertificateVerificationResponse verify(String code) {
+        String value = code == null ? "" : code.trim();
+        String number = certificateNumber(value);
+        boolean byNumber = number != null;
+        Certificate cert = (byNumber
+                ? certificateRepository.findByCertificateNumber(number)
+                : certificateRepository.findByUuid(value))
                 .orElseThrow(() -> new NotFoundException("Документ с данным кодом не найден в системе"));
         Language language = Language.from(cert.getLang());
+        String fullName = cert.getUser().getFullName();
         return new CertificateVerificationResponse(
                 "VALID",
                 cert.getCertificateNumber(),
-                cert.getUser().getFullName(),
+                byNumber ? shortName(fullName) : fullName,
                 localizedContent.subjectTitle(cert.getSubject(), language),
-                cert.getIssuedAt().toLocalDate());
+                cert.getIssuedAt().toLocalDate(),
+                cert.getSubject().getHours());
+    }
+
+    /** Номер из ввода «№ 10 123», «N10123», «10123» → «10123»; не номер → null. */
+    static String certificateNumber(String value) {
+        String number = value.trim().replaceAll("(?i)^(№|no\\.?|n)\\s*", "").replaceAll("\\s+", "");
+        return number.matches("\\d{1,12}") ? number : null;
+    }
+
+    /** «Иванов Иван Иванович» → «Иванов И. И.». */
+    static String shortName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            return "";
+        }
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder result = new StringBuilder(parts[0]);
+        for (int i = 1; i < parts.length; i++) {
+            result.append(' ').append(Character.toUpperCase(parts[i].charAt(0))).append('.');
+        }
+        return result.toString();
     }
 
     private Subject requireCompletedCourse(User user, Long subjectId) {

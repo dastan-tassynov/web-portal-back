@@ -13,4 +13,6 @@ public class CertificateVerificationResponse {
     private final String studentName;
     private final String subjectTitle;
     private final LocalDate issuedAt;
+    /** Объём курса в академических часах. */
+    private final Integer hours;
 }

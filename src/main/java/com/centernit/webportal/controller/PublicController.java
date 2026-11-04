@@ -84,9 +84,9 @@ public class PublicController {
                 .body(new FileSystemResource(file));
     }
 
-    /** Проверка подлинности сертификата по QR/ссылке. */
-    @GetMapping("/verify/certificate/{uuid}")
-    public CertificateVerificationResponse verifyCertificate(@PathVariable String uuid) {
-        return certificateService.verify(uuid);
+    /** Проверка подлинности сертификата: номер с документа (№ 10123) или код из ссылки. */
+    @GetMapping("/verify/certificate/{code}")
+    public CertificateVerificationResponse verifyCertificate(@PathVariable String code) {
+        return certificateService.verify(code);
     }
 }

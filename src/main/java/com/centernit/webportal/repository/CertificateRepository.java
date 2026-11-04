@@ -34,4 +34,7 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
 
     @EntityGraph(attributePaths = {"user", "subject"})
     Optional<Certificate> findByUuid(String uuid);
+
+    @EntityGraph(attributePaths = {"user", "subject"})
+    Optional<Certificate> findByCertificateNumber(String certificateNumber);
 }
