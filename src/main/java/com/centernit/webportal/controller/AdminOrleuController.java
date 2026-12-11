@@ -2,6 +2,7 @@ package com.centernit.webportal.controller;
 
 import com.centernit.webportal.dto.common.MessageResponse;
 import com.centernit.webportal.dto.orleu.OrleuCertificateDTO;
+import com.centernit.webportal.dto.orleu.OrleuExchangeDTO;
 import com.centernit.webportal.dto.orleu.OrleuOverviewDTO;
 import com.centernit.webportal.dto.orleu.OrleuProgramDTO;
 import com.centernit.webportal.service.OrleuAdminService;
@@ -33,7 +34,13 @@ public class AdminOrleuController {
         return orleuAdminService.resend(id);
     }
 
-    @GetMapping("/ping")
+    /** Что отправили в Өрлеу по сертификату и что он ответил. */
+    @GetMapping("/certificates/{id}/exchanges")
+    public List<OrleuExchangeDTO> exchanges(@PathVariable Long id) {
+        return orleuAdminService.exchanges(id);
+    }
+
+        @GetMapping("/ping")
     public List<String> ping() {
         return orleuAdminService.ping();
     }

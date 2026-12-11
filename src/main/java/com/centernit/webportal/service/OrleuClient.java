@@ -69,15 +69,26 @@ public class OrleuClient {
     // ------------------------------------------------------------------ helpers
 
     private Result exchange(String url, HttpMethod method, Object body) {
+        String requestJson = toJson(body);
+        Result result;
         try {
             ResponseEntity<String> response = restTemplate.exchange(url, method, new HttpEntity<>(body, headers()), String.class);
-            return Result.ok(response.getStatusCodeValue(), response.getBody());
+            result = Result.ok(response.getStatusCodeValue(), response.getBody());
         } catch (HttpStatusCodeException e) {
             log.warn("Orleu {} {} -> {} {}", method, url, e.getRawStatusCode(), e.getResponseBodyAsString());
-            return Result.http(e.getRawStatusCode(), e.getResponseBodyAsString(), objectMapper);
+            result = Result.http(e.getRawStatusCode(), e.getResponseBodyAsString(), objectMapper);
         } catch (RestClientException e) {
             log.warn("Orleu {} {} failed: {}", method, url, e.getMessage());
-            return Result.network(e.getMessage());
+            result = Result.network(e.getMessage());
+        }
+        return result.withRequest(method.name(), url, requestJson);
+    }
+
+    private String toJson(Object body) {
+        try {
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(body);
+        } catch (Exception e) {
+            return String.valueOf(body);
         }
     }
 
@@ -123,19 +134,33 @@ public class OrleuClient {
         private final int status;
         /** Понятное описание для администратора. */
         private final String message;
+        /** Тело ответа Өрлеу как есть (для журнала). */
+        private final String responseBody;
+        /** Что ушло: метод, адрес и тело запроса (для журнала). */
+        private String method;
+        private String url;
+        private String requestBody;
 
-        private Result(Kind kind, int status, String message) {
+        private Result(Kind kind, int status, String message, String responseBody) {
             this.kind = kind;
             this.status = status;
             this.message = message;
+            this.responseBody = responseBody;
+        }
+
+        Result withRequest(String method, String url, String requestBody) {
+            this.method = method;
+            this.url = url;
+            this.requestBody = requestBody;
+            return this;
         }
 
         static Result ok(int status, String body) {
-            return new Result(Kind.OK, status, body);
+            return new Result(Kind.OK, status, body, body);
         }
 
         static Result network(String message) {
-            return new Result(Kind.NETWORK, 0, "Нет связи с Өрлеу: " + message);
+            return new Result(Kind.NETWORK, 0, "Нет связи с Өрлеу: " + message, null);
         }
 
         /**
@@ -144,17 +169,17 @@ public class OrleuClient {
          */
         static Result http(int status, String body, ObjectMapper mapper) {
             if (status == 401 || status == 403) {
-                return new Result(Kind.UNAUTHORIZED, status, "Өрлеу не принял токен или БИН (HTTP " + status + ")");
+                return new Result(Kind.UNAUTHORIZED, status, "Өрлеу не принял токен или БИН (HTTP " + status + ")", body);
             }
             if (status >= 500) {
-                return new Result(Kind.SERVER_ERROR, status, "Ошибка сервера Өрлеу (HTTP " + status + ")");
+                return new Result(Kind.SERVER_ERROR, status, "Ошибка сервера Өрлеу (HTTP " + status + ")", body);
             }
             List<String> columns = validationColumns(body, mapper);
-            if (!columns.isEmpty() && columns.stream().allMatch("Duplicate"::equalsIgnoreCase)) {
-                return new Result(Kind.DUPLICATE, status, "Запись уже есть в реестре");
+            if (!columns.isEmpty() && columns.stream().allMatch(c -> c.equalsIgnoreCase("Duplicate") || c.equalsIgnoreCase("QDuplicate"))) {
+                return new Result(Kind.DUPLICATE, status, "Запись уже есть в реестре", body);
             }
             String details = columns.isEmpty() ? truncate(body) : "ошибки в полях: " + String.join(", ", columns);
-            return new Result(Kind.REJECTED, status, "Өрлеу отклонил данные (HTTP " + status + "): " + details);
+            return new Result(Kind.REJECTED, status, "Өрлеу отклонил данные (HTTP " + status + "): " + details, body);
         }
 
         public boolean isAccepted() {
@@ -176,6 +201,18 @@ public class OrleuClient {
                         if (!column.isEmpty()) {
                             columns.add(column);
                         }
+                    }
+                } else if (node != null && node.path("validation").isArray()) {
+                    // Нынешний ответ: {"message", "validation":[{columnName, columnItems:[номера строк]}], "qDuplicateRows":[…]}
+                    for (JsonNode item : node.path("validation")) {
+                        JsonNode rows = item.path("columnItems").isMissingNode() ? item.path("ColumnItems") : item.path("columnItems");
+                        String column = item.path("columnName").asText(item.path("ColumnName").asText(""));
+                        if (!column.isEmpty() && rows.isArray() && rows.size() > 0) {
+                            columns.add(column);
+                        }
+                    }
+                    if (node.path("qDuplicateRows").isArray() && node.path("qDuplicateRows").size() > 0 && !columns.contains("QDuplicate")) {
+                        columns.add("QDuplicate");
                     }
                 }
             } catch (Exception ignored) {

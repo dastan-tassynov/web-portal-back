@@ -30,6 +30,8 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
 
     long countByOrleuStatus(OrleuSyncStatus status);
 
+    List<Certificate> findTop30ByOrleuStatusOrderByOrleuSentAtDesc(OrleuSyncStatus status);
+
     boolean existsByUserId(Long userId);
 
     @EntityGraph(attributePaths = {"user", "subject"})

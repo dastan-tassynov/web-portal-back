@@ -2,6 +2,7 @@ package com.centernit.webportal.service;
 
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.orleu.OrleuCertificateDTO;
+import com.centernit.webportal.dto.orleu.OrleuExchangeDTO;
 import com.centernit.webportal.dto.orleu.OrleuOverviewDTO;
 import com.centernit.webportal.dto.orleu.OrleuProgramDTO;
 import com.centernit.webportal.exception.ApiException;
@@ -10,6 +11,7 @@ import com.centernit.webportal.model.Certificate;
 import com.centernit.webportal.model.OrleuProgram;
 import com.centernit.webportal.model.OrleuSyncStatus;
 import com.centernit.webportal.repository.CertificateRepository;
+import com.centernit.webportal.repository.OrleuExchangeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,7 @@ import java.util.stream.Collectors;
 public class OrleuAdminService {
 
     private final CertificateRepository certificateRepository;
+    private final OrleuExchangeRepository exchangeRepository;
     private final OrleuSyncService syncService;
     private final OrleuClient orleuClient;
     private final OrleuProgramService programService;
@@ -46,7 +49,31 @@ public class OrleuAdminService {
                 .problems(certificateRepository.findByOrleuStatusInOrderByIssuedAtDesc(List.of(
                                 OrleuSyncStatus.PENDING, OrleuSyncStatus.RETRY, OrleuSyncStatus.FAILED, OrleuSyncStatus.SKIPPED))
                         .stream().map(OrleuAdminService::toDto).collect(Collectors.toList()))
+                .recent(certificateRepository.findTop30ByOrleuStatusOrderByOrleuSentAtDesc(OrleuSyncStatus.SENT)
+                        .stream().map(OrleuAdminService::toDto).collect(Collectors.toList()))
                 .build();
+    }
+
+    /** Журнал обмена по сертификату: что отправили и что ответил Өрлеу (последние 20, новые сверху). */
+    @Transactional(readOnly = true)
+    public List<OrleuExchangeDTO> exchanges(Long certificateId) {
+        if (!certificateRepository.existsById(certificateId)) {
+            throw new NotFoundException("Сертификат не найден");
+        }
+        return exchangeRepository.findTop20ByCertificateIdOrderByCreatedAtDesc(certificateId).stream()
+                .map(e -> OrleuExchangeDTO.builder()
+                        .id(e.getId())
+                        .createdAt(e.getCreatedAt())
+                        .action(e.getAction())
+                        .method(e.getMethod())
+                        .url(e.getUrl())
+                        .requestBody(e.getRequestBody())
+                        .httpStatus(e.getHttpStatus())
+                        .responseBody(e.getResponseBody())
+                        .outcome(e.getOutcome())
+                        .message(e.getMessage())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     /** «Отправить заново» — после правки данных (ИИН, ФИО, код программы курса). */

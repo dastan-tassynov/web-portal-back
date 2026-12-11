@@ -111,4 +111,21 @@ class OrleuSyncTest {
         cfg.setReportedHours(null);
         assertThat(OrleuSyncService.reportedHours(subject, cfg)).isEqualTo(72);
     }
+
+    @Test
+    void currentRejectionFormatNamesTheBadField() {
+        String body = "{\"message\":\"Ошибка валидации импортируемых данных\",\"totalRows\":1,\"validation\":["
+                + "{\"columnItems\":[],\"columnName\":\"Surname\"},{\"columnItems\":[1],\"columnName\":\"IIN\"},"
+                + "{\"columnItems\":[],\"columnName\":\"Hour\"}],\"qDuplicateRows\":[]}";
+        OrleuClient.Result result = OrleuClient.Result.http(400, body, new ObjectMapper());
+        assertThat(result.getKind()).isEqualTo(OrleuClient.Result.Kind.REJECTED);
+        assertThat(result.getMessage()).endsWith("ошибки в полях: IIN");
+        assertThat(result.getResponseBody()).isEqualTo(body);
+    }
+
+    @Test
+    void duplicateInCurrentFormatCountsAsAccepted() {
+        String body = "{\"validation\":[{\"columnItems\":[],\"columnName\":\"IIN\"}],\"qDuplicateRows\":[1]}";
+        assertThat(OrleuClient.Result.http(400, body, new ObjectMapper()).isAccepted()).isTrue();
+    }
 }

@@ -18,4 +18,6 @@ public class OrleuOverviewDTO {
     private final long failedCount;
     /** Ждут, упали или отклонены — то, на что нужно смотреть. */
     private final List<OrleuCertificateDTO> problems;
+    /** Последние принятые реестром — чтобы видеть, что и когда ушло. */
+    private final List<OrleuCertificateDTO> recent;
 }

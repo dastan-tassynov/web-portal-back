@@ -2,11 +2,13 @@ package com.centernit.webportal.service;
 
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.model.Certificate;
+import com.centernit.webportal.model.OrleuExchange;
 import com.centernit.webportal.model.OrleuSyncStatus;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.User;
 import com.centernit.webportal.model.UserCourseProgress;
 import com.centernit.webportal.repository.CertificateRepository;
+import com.centernit.webportal.repository.OrleuExchangeRepository;
 import com.centernit.webportal.repository.UserCourseProgressRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +57,7 @@ public class OrleuSyncService {
     }
 
     private final CertificateRepository certificateRepository;
+    private final OrleuExchangeRepository exchangeRepository;
     private final UserCourseProgressRepository progressRepository;
     private final OrleuClient orleuClient;
     private final AppProperties properties;
@@ -108,6 +111,7 @@ public class OrleuSyncService {
 
         Map<String, Object> row = buildRow(certificate, progressOf(certificate), cfg);
         OrleuClient.Result result = orleuClient.importListeners(List.of(row));
+        record(certificate, "IMPORT", result);
         if (result.isAccepted()) {
             certificate.setOrleuStatus(OrleuSyncStatus.SENT);
             certificate.setOrleuError(result.getKind() == OrleuClient.Result.Kind.DUPLICATE ? result.getMessage() : null);
@@ -153,6 +157,7 @@ public class OrleuSyncService {
             }
             OrleuClient.Result result = orleuClient.update(certificate.getOrleuPedId(),
                     buildRow(certificate, progressOf(certificate), properties.getOrleu()));
+            record(certificate, "UPDATE", result);
             certificate.setOrleuError(result.isAccepted() ? null : "Не удалось обновить ФИО в реестре: " + result.getMessage());
             log.info("Orleu: name update for certificate {} -> {}", certificate.getCertificateNumber(), result.getKind());
         }
@@ -251,6 +256,30 @@ public class OrleuSyncService {
             log.warn("Orleu: pedId lookup failed for certificate {}: {}", certificate.getCertificateNumber(), e.getMessage());
         }
         return Optional.empty();
+    }
+
+    /** Запись в журнал обмена: что ушло и что ответил Өрлеу. */
+    private void record(Certificate certificate, String action, OrleuClient.Result result) {
+        try {
+            OrleuExchange e = new OrleuExchange();
+            e.setCertificate(certificate);
+            e.setCreatedAt(LocalDateTime.now(clock));
+            e.setAction(action);
+            e.setMethod(result.getMethod());
+            e.setUrl(cut(result.getUrl(), 500));
+            e.setRequestBody(cut(result.getRequestBody(), 100_000));
+            e.setHttpStatus(result.getStatus());
+            e.setResponseBody(cut(result.getResponseBody(), 100_000));
+            e.setOutcome(result.getKind().name());
+            e.setMessage(cut(result.getMessage(), 1000));
+            exchangeRepository.save(e);
+        } catch (RuntimeException ex) {
+            log.warn("Orleu: could not save exchange log for certificate {}: {}", certificate.getCertificateNumber(), ex.getMessage());
+        }
+    }
+
+    private static String cut(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
     }
 
     private OrleuSyncStatus fail(Certificate certificate, OrleuSyncStatus status, String message) {
