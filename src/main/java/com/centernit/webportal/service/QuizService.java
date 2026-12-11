@@ -129,7 +129,10 @@ public class QuizService {
         int maxAttempts = properties.getQuiz().getMaxAttempts();
         if (passed) {
             progress.setCompleted(true);
-            certificateService.ensureIssued(user, attempt.getSubject(), language);
+            // без анкеты сертификат выдаётся позже — сразу после её заполнения
+            if (!CertificateService.surveyMissing(user)) {
+                certificateService.ensureIssued(user, attempt.getSubject(), language);
+            }
         } else if (progress.isQuizLocked(maxAttempts)) {
             notificationService.notify(user, NotificationType.QUIZ_LOCKED, attempt.getSubject().getTitle(), "/profile/courses");
             log.info("Quiz locked: user={}, subject={}, attempts={}", user.getId(), subjectId, progress.getAttemptsCount());

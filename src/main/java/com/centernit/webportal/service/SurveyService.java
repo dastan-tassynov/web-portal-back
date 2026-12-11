@@ -43,6 +43,7 @@ public class SurveyService {
     private final SurveyAnswerRepository answerRepository;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final CertificateService certificateService;
 
     @Transactional(readOnly = true)
     public SurveyDTO get(User user, Language language) {
@@ -95,6 +96,7 @@ public class SurveyService {
             user.setSurveyCompletedAt(LocalDateTime.now(clock));
         }
         log.info("Survey submitted: user={}", user.getId());
+        certificateService.issueAfterSurvey(user, language);
         return get(user, language);
     }
 

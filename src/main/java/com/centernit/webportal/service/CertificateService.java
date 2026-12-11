@@ -4,6 +4,7 @@ import com.centernit.webportal.common.Language;
 import com.centernit.webportal.config.AppProperties;
 import com.centernit.webportal.dto.course.CertificateVerificationResponse;
 import com.centernit.webportal.dto.course.MyCertificateDTO;
+import com.centernit.webportal.exception.BadRequestException;
 import com.centernit.webportal.exception.ForbiddenException;
 import com.centernit.webportal.exception.NotFoundException;
 import com.centernit.webportal.model.Certificate;
@@ -11,6 +12,7 @@ import com.centernit.webportal.model.NotificationType;
 import com.centernit.webportal.model.OrleuSyncStatus;
 import com.centernit.webportal.model.Subject;
 import com.centernit.webportal.model.User;
+import com.centernit.webportal.model.Role;
 import com.centernit.webportal.model.UserCourseProgress;
 import com.centernit.webportal.repository.CertificateRepository;
 import com.centernit.webportal.repository.UserCourseProgressRepository;
@@ -75,6 +77,8 @@ public class CertificateService {
     private final AppProperties properties;
     private final Clock clock;
 
+    static final String SURVEY_REQUIRED = "Чтобы получить сертификат, заполните анкету слушателя (Кабинет → Анкета)";
+
     @Transactional
     public byte[] generateCertificate(User user, Long subjectId, Language language, boolean useStamp) {
         Subject subject = requireCompletedCourse(user, subjectId);
@@ -116,7 +120,28 @@ public class CertificateService {
     @Transactional
     public Certificate ensureIssued(User user, Subject subject, Language language) {
         return certificateRepository.findByUserIdAndSubjectId(user.getId(), subject.getId())
-                .orElseGet(() -> issue(user, subject, language));
+                .orElseGet(() -> {
+                    if (surveyMissing(user)) {
+                        throw new BadRequestException(SURVEY_REQUIRED);
+                    }
+                    return issue(user, subject, language);
+                });
+    }
+
+    /** Новый сертификат выдаётся только после анкеты (её пропускают лишь суперадминистраторы). */
+    public static boolean surveyMissing(User user) {
+        return user.getSurveyCompletedAt() == null && !user.hasRole(Role.ROLE_SUPERADMIN);
+    }
+
+    /** Сразу после анкеты — сертификаты за курсы, которые уже сданы (и отправка в Өрлеу). */
+    @Transactional
+    public void issueAfterSurvey(User user, Language language) {
+        if (surveyMissing(user)) {
+            return;
+        }
+        progressRepository.findByUserId(user.getId()).stream()
+                .filter(UserCourseProgress::isCompleted)
+                .forEach(progress -> ensureIssued(user, progress.getSubject(), language));
     }
 
     /**
