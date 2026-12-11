@@ -54,7 +54,7 @@ class OrleuSyncTest {
                 .containsEntry("endingDate", "2026-10-28T00:00:00Z")
                 .containsEntry("certificateNumber", "10042")
                 .containsEntry("year", 2026)
-                .containsEntry("hours", 72)
+                .containsEntry("hours", 80)
                 .containsEntry("finalScore", 85)
                 .containsEntry("finalStatus", "Завершен")
                 .containsEntry("studyLanguage", "Казахский")
@@ -100,5 +100,15 @@ class OrleuSyncTest {
 
         assertThat(OrleuClient.Result.http(503, "", mapper).isRetryable()).isTrue();
         assertThat(OrleuClient.Result.http(401, "", mapper).isRetryable()).isTrue();
+    }
+
+    @Test
+    void hoursAreFixedLikeTheBotUnlessTurnedOff() {
+        AppProperties.Orleu cfg = new AppProperties.Orleu();
+        com.centernit.webportal.model.Subject subject = new com.centernit.webportal.model.Subject();
+        subject.setHours(72);
+        assertThat(OrleuSyncService.reportedHours(subject, cfg)).isEqualTo(80);
+        cfg.setReportedHours(null);
+        assertThat(OrleuSyncService.reportedHours(subject, cfg)).isEqualTo(72);
     }
 }

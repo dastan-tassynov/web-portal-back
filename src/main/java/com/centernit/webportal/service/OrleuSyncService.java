@@ -46,6 +46,14 @@ public class OrleuSyncService {
     static final int DEFAULT_DURATION_DAYS = 14;
     static final int DEFAULT_HOURS = 80;
 
+    /** Часы для реестра: фиксированные из настроек (как в боте — 80) или часы курса. */
+    static int reportedHours(Subject subject, AppProperties.Orleu cfg) {
+        if (cfg.getReportedHours() != null) {
+            return cfg.getReportedHours();
+        }
+        return subject.getHours() != null ? subject.getHours() : DEFAULT_HOURS;
+    }
+
     private final CertificateRepository certificateRepository;
     private final UserCourseProgressRepository progressRepository;
     private final OrleuClient orleuClient;
@@ -181,7 +189,7 @@ public class OrleuSyncService {
         row.put("finalStatus", FINAL_STATUS);
         row.put("formOfStudy", cfg.getFormOfStudy());
         row.put("formOfStudykz", cfg.getFormOfStudyKz());
-        row.put("hours", subject.getHours() != null ? subject.getHours() : DEFAULT_HOURS);
+        row.put("hours", reportedHours(subject, cfg));
         row.put("studyLanguage", kazakh ? "Казахский" : "Русский");
         row.put("studyLanguagekz", kazakh ? "Қазақ" : "Орыс");
         row.put("courseQualTypeId", cfg.getCourseQualTypeId());

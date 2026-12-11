@@ -107,6 +107,11 @@ public class AppProperties {
         @Min(1)
         @Max(3)
         private int courseQualTypeId = 2;
+        /**
+         * Часы, которые уходят в реестр. Как в Telegram-боте — 80 (столько напечатано на бланке сертификата).
+         * Пусто — берутся часы из карточки курса.
+         */
+        private Integer reportedHours = 80;
         private String formOfStudy = "Дистанционная";
         private String formOfStudyKz = "Қашықтықтан";
         /** Сколько раз автоматически повторять отправку при сбоях связи. */
